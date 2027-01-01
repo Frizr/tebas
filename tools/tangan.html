@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>Tangan uji</title><script type="module">
+// Tangan 3D untuk menguji pelacak tanpa orang.
+import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import url from '@webxr-input-profiles/assets/dist/profiles/generic-hand/right.glb?url'
+const r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(480, 480); document.body.append(r.domElement)
+const s = new T.Scene(), cam = new T.PerspectiveCamera(28, 1, .01, 10)
+s.add(new T.HemisphereLight(0xfff1e4, 0x6a4a3c, 1.6)); const l = new T.DirectionalLight(0xffffff, 2.4); l.position.set(-1, 1.4, 1.6); s.add(l)
+const g = (await new GLTFLoader().loadAsync(url)).scene, bones = {}, rest = {}
+g.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.material = new T.MeshStandardMaterial({ color: 0xd39a78, roughness: .62 }) } if (o.isBone || /finger|thumb|wrist/.test(o.name)) { bones[o.name] = o; rest[o.name] = o.quaternion.clone() } })
+s.add(g); window.names = Object.keys(bones); window.T = T; window.g = g; window.bones = bones
+window.view = (x, y, z, up = [0, 1, 0]) => { const b = new T.Box3(); g.updateMatrixWorld(true); for (const n in bones) b.expandByPoint(bones[n].getWorldPosition(new T.Vector3())); const c = b.getCenter(new T.Vector3()); cam.position.copy(c).add(new T.Vector3(x, y, z).multiplyScalar(.55)); cam.up.set(...up); cam.lookAt(c) }
+window.rr = () => r.render(s, cam)
+window.shot = () => r.domElement.toDataURL('image/png'); window.ready = true
+</script>

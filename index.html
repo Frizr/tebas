@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- connect-src 'self': halaman ini tidak bisa mengirim apa pun ke server lain, termasuk gambar kamera. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' ws://127.0.0.1:4195">
+<title>Tebas</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231238ff' d='M0 0h32v32H0z'/%3E%3Cpath fill='%23d8ff2e' d='M3 29 14 11 29 3 18 21z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body data-state="tutup" data-page="pintu">
+<canvas id="scene" aria-hidden="true"></canvas>
+<div id="papers" aria-hidden="true"><div id="p4"></div><div id="p3"></div><div id="p2"></div><div id="p1"><p id="tape"><b>TEBAS TEBAS TEBAS TEBAS&nbsp;</b><b>TEBAS TEBAS TEBAS TEBAS&nbsp;</b></p><u id="dots"></u></div></div>
+<canvas id="hero" width="760" height="760" aria-hidden="true"></canvas>
+
+<main id="menu" inert>
+  <div id="s2" aria-hidden="true"></div><div id="s1" aria-hidden="true"></div>
+  <h2 id="where"></h2>
+  <nav id="items" aria-label="Menu"></nav>
+  <p id="about" aria-live="polite"></p>
+</main>
+<div id="ghosts" aria-hidden="true"></div><i id="slashline" aria-hidden="true"></i>
+
+<section id="login">
+  <h1 aria-label="Tebas"><span>T</span><span>E</span><span>B</span><span>A</span><span>S</span></h1>
+  <p id="step" role="status"></p>
+  <button id="open" type="button">Turn on camera</button>
+  <p id="sound">Click anywhere for music</p>
+  <svg id="swipe" viewBox="0 0 600 160" aria-hidden="true"><path d="M8 96 420 58 404 10 592 78 428 152 424 112 22 124Z"/></svg>
+  <p id="private">Your camera is processed on this computer. Nothing is recorded or sent.</p>
+</section>
+
+<section id="hud">
+  <div id="lyric" aria-hidden="true"></div>
+  <div id="tally" aria-hidden="true"><b id="score">0</b><span id="combo"></span></div>
+  <i id="line" aria-hidden="true"><u></u></i>
+  <div id="coach" hidden><canvas id="ghost" width="520" height="520" aria-hidden="true"></canvas><h3 id="lesson"></h3><p id="lessontext" role="status"></p><ol id="pips" aria-hidden="true"></ol></div>
+  <p id="hint"></p>
+</section>
+<section id="result" hidden>
+  <h2>Score</h2>
+  <strong id="total">0</strong>
+  <dl id="facts"></dl>
+  <p id="note"></p>
+</section>
+
+<aside id="cam">
+  <video id="video" muted playsinline></video>
+  <canvas id="view" aria-hidden="true"></canvas>
+  <p id="camnote">Camera off</p>
+</aside>
+<div id="hold" aria-hidden="true"><b></b></div>
+<svg id="cursor" viewBox="-50 -50 100 100" aria-hidden="true"><path d="M-34 10 26-30 34-14-26 26Z"/></svg>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

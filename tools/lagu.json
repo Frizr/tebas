@@ -1,0 +1,13 @@
+{
+  "in-love": { "bpm": 111, "bebas": true, "drop": [44.03, 112.14], "end": 147.5, "nada": 64, "tangga": [0, 3, 5, 7, 10] },
+  "watson": { "bpm": 135, "bebas": true, "drop": [156.18], "end": 188.3, "nada": 64, "tangga": [0, 2, 4, 7, 9] },
+  "flying-temple": { "bpm": 128 },
+  "ascend": { "bpm": 130 },
+  "vessel": { "bpm": 150, "tetap": true },
+  "lost-utopia": { "bpm": 127, "tetap": true },
+  "black-diamond": { "bpm": 143, "tetap": true, "beda": 0.25 },
+  "one-more-time": { "bpm": 93, "drop": [39.91, 91.53, 143.16] },
+  "hong-kong": { "bpm": 137.7, "ikut": true, "drop": [49.68, 79.31, 154.25] },
+  "hey-jude": { "bpm": 74, "bebas": true, "drop": [51.51, 91.9, 189.21], "ulang": [189.21, 16, [0, 1.8, 3, 4, 8, 11, 11.9]], "end": 392, "nada": 65, "tangga": [0, 2, 4, 7, 9] },
+  "do-i-wanna-know": { "bpm": 85, "ikut": true, "drop": [96.16, 186.51], "nada": 67, "tangga": [0, 3, 5, 7, 10] }
+}

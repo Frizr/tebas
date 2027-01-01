@@ -1,0 +1,27 @@
+node_modules/
+dist/
+# Lagu berhak cipta: hanya lokal, jangan pernah masuk repo atau di-deploy.
+*.mp3
+*.m4a
+*.ogg
+*.wav
+*.flac
+*.lrc
+lagu/*.txt
+hp/.kunci/
+*.lrc.lama
+# Lagu yang dimasukkan pemain sendiri.
+lagu/tambahan.json
+lagu/.masuk/
+*.baru
+# Lima lagu CC0 boleh ikut, supaya repo ini langsung bisa dimainkan.
+!lagu/ascend.mp3
+!lagu/black-diamond.mp3
+!lagu/flying-temple.mp3
+!lagu/lost-utopia.mp3
+!lagu/vessel.mp3
+# Gambar hasil tes dan cache.
+hp-gambar/
+__pycache__/
+# Gerak tangan pemain dari videonya sendiri.
+tests/gerakan-pemain.json

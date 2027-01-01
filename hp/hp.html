@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Tebas</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#03082b"><link rel="icon" href="data:,">
+<style>
+@font-face{font-family:Archivo;src:url(font.woff2);font-weight:100 900;font-stretch:62% 125%}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#03082b;color:#fff;font:700 18px/1.35 Archivo,sans-serif}
+body{display:flex;flex-direction:column;justify-content:space-between;padding:max(26px,env(safe-area-inset-top)) 26px max(30px,env(safe-area-inset-bottom));transition:background .25s}
+/* Ujung atas HP adalah pangkal bilah. */
+#edge{position:fixed;left:0;right:0;top:0;height:9px;background:#d8ff2e;transform:scaleX(var(--on,0));transition:transform .4s cubic-bezier(.16,.9,.3,1)}
+h1{font-size:clamp(54px,19vw,120px);line-height:.88;font-weight:900;font-stretch:62%;letter-spacing:-.02em;text-transform:uppercase;margin-top:5vh}
+p{color:#c9f4ff;max-width:22em;margin-top:18px}
+button,#move{display:block;text-decoration:none;font:900 clamp(34px,11vw,64px)/1 Archivo,sans-serif;font-stretch:62%;text-transform:uppercase;width:100%;border:0;padding:.62em .5em;background:#d8ff2e;color:#03082b;clip-path:polygon(0 0,93% 0,100% 50%,93% 100%,0 100%);text-align:left}
+#pause{position:fixed;right:0;top:9px;width:auto;padding:.7em 1em .7em 1.5em;font-size:30px;background:#1238ff;color:#fff;clip-path:polygon(16% 0,100% 0,100% 100%,0 100%)}
+/* Menu: seluruh layar jadi tombol OK, supaya bisa ditekan tanpa melihat. */
+#ok{position:fixed;inset:0;clip-path:none;background:#1238ff;color:#fff;padding:max(40px,env(safe-area-inset-top)) 26px 200px;display:flex;flex-direction:column;justify-content:space-between;touch-action:none}
+#ok b{font-size:clamp(64px,22vw,150px);line-height:.84;color:#d8ff2e;letter-spacing:-.02em}#ok span{font:900 clamp(40px,12.5vw,78px)/.92 Archivo,sans-serif;font-stretch:62%;overflow-wrap:anywhere}#ok small{display:block;font:650 18px/1.35 Archivo,sans-serif;text-transform:none;color:#c9f4ff;margin-top:14px}
+#ok:active{background:#d8ff2e;color:#03082b}#ok:active b,#ok:active small{color:#03082b}
+#row{position:fixed;left:0;right:0;bottom:0;display:flex;gap:2px;height:calc(112px + env(safe-area-inset-bottom))}#row button{flex:1;font-size:clamp(26px,7.6vw,44px);clip-path:none;background:#03082b;color:#fff;text-align:center;padding:0 0 env(safe-area-inset-bottom)}#row button:active{background:#d8ff2e;color:#03082b}
+#keys{display:grid;gap:14px}#move{font-size:clamp(30px,9.4vw,56px)}#copy{background:#1238ff;color:#fff;font-size:clamp(26px,7.4vw,44px)}
+#move:focus-visible,button:focus-visible{outline:4px solid #fff;outline-offset:-10px}
+[hidden]{display:none!important}
+body.hit{background:#1238ff;transition:none}body.salah{background:#ff3d8b;transition:none}
+#tidak{background:#1238ff;color:#fff}body.rasa h1{animation:rasa .11s linear infinite}body.rasa.diam h1{animation:none}@keyframes rasa{0%{transform:translate(-5px,2px)}50%{transform:translate(5px,-3px)}100%{transform:translate(-3px,4px)}}@media (prefers-reduced-motion:reduce){body.rasa h1{animation:none}}
+</style></head><body><div id="edge"></div><button id="pause" hidden>Pause</button><button id="ok" hidden><span id="item"></span><span><b>OK</b><small id="how"></small></span></button><div id="row" hidden><button id="back">Back</button><button id="line">Straighten</button></div>
+<main aria-live="polite"><h1 id="big">Your phone is the grip</h1><p id="small">The blade grows out of the top edge. Hold tight, and keep people and lamps out of reach.</p></main>
+<div id="keys"><button id="go">Start</button><a id="move" hidden></a><button id="copy" hidden>Copy link</button><button id="ya" hidden>Yes</button><button id="tidak" hidden>No</button></div>
+<script type="module">
+import { fromEvent, heading, toScreen, angle } from './gerak.js'
+const $ = id => document.getElementById(id), say = (a, b) => { if ($('big').textContent !== a) $('big').textContent = a; if ($('small').textContent !== b) $('small').textContent = b }
+let q = null, yaw = 0, set = 0, going = false, seen = 0, speed = 0, last = null, ws = null, rtc = null, chan = null, busy = false, gone = false
+const direct = () => chan?.readyState === 'open', open = () => direct() || ws?.readyState === 1
+
+// Satu data = waktu HP, arah, dan berapa kali sudah disamakan. Paket yang hilang tidak dikirim ulang: yang baru segera menyusul.
+function send(data) { if (direct()) { if (chan.bufferedAmount < 500) chan.send(data) } else if (ws?.readyState === 1 && ws.bufferedAmount < 500) ws.send(data) }
+// Getar. Ayunan dirasakan HP sendiri, jadi langsung; kena balok menyusul dari laptop dan lebih keras. [getar, diam, getar, ...] dalam ms.
+// Motor HP tidak bisa diatur kerasnya dari browser, hanya lamanya: makin lama makin terasa. Jadi kena balok bergetar panjang,
+// dan setiap perintah baru memotong yang lama. "soon" dikirim laptop sesaat sebelum pedangnya sampai, supaya motornya sudah berputar saat kena.
+const FEEL = { swing: [60], soon: [95], cut: [180], perfect: [240], big: [400, 60, 160, 60, 500], wrong: [70, 50, 70, 50, 70], miss: [45, 70, 45], tick: [35], ok: [130], start: [300], dead: [600, 90, 300, 90, 900], test: [500, 140, 500, 140, 500] }
+let until = 0, power = 1, thump = false, at = 'tunggu', ac = null, swung = false, felt = { swing: 0, hit: 0 }
+function buzz(kind) { if (!power || !FEEL[kind]) return; const now = performance.now(), p = FEEL[kind].map((ms, i) => i % 2 || kind === 'test' ? ms : Math.round(ms * power)); if ((kind === 'swing' || kind === 'soon') && now < until - 40) return
+  felt[kind === 'swing' ? 'swing' : 'hit']++; if (kind !== 'swing' && kind !== 'tick') until = now + p.reduce((a, b) => a + b, 0); navigator.vibrate?.(p) }
+// Dentuman rendah lewat pengeras suara HP: di sekitar 170 Hz badan HP ikut bergetar di telapak tangan. Untuk HP yang tidak bisa bergetar, atau yang ingin lebih.
+function knock(kind, force) {
+  if (!force && !thump || !ac || ['tick', 'soon'].includes(kind)) return; const t = ac.currentTime, long = { big: .6, dead: 1.1, perfect: .24, test: .5, miss: .09 }[kind] ?? .17, f = kind === 'wrong' || kind === 'miss' ? 105 : 168
+  const o = new OscillatorNode(ac, { type: 'square', frequency: f * 1.5 }), l = new BiquadFilterNode(ac, { type: 'lowpass', frequency: 620 }), g = new GainNode(ac, { gain: 0 })
+  o.frequency.exponentialRampToValueAtTime(f, t + .03); g.gain.linearRampToValueAtTime(.95, t + .003); g.gain.setValueAtTime(.95, t + long * .45); g.gain.exponentialRampToValueAtTime(.001, t + long); o.connect(l).connect(g).connect(ac.destination); o.start(t); o.stop(t + long)
+}
+// Uji getar. Browser tidak bisa tahu apakah HP-nya sungguh bergetar: mode senyap, hemat baterai, atau setelan getar bisa memblokirnya diam-diam. Jadi pemainnya yang ditanya.
+let asking = null, drum = 0, tries = 0
+const answer = () => { try { return localStorage.tebasGetar } catch { return null } }, keep = v => { try { localStorage.tebasGetar = v } catch {} }
+function ask() { if (!going) return; asking = navigator.vibrate ? 'rasa' : 'suara'; clearInterval(drum); const beat = () => { if (document.hidden) return; if (asking === 'suara') knock('test', true); else { const p = power; power = 1; buzz('test'); power = p } }; beat(); drum = setInterval(beat, 2300); able(); show(); paint() }
+function done(v) { asking = null; tries = 0; clearInterval(drum); navigator.vibrate?.(0); until = 0; keep(v); able(); document.body.classList.remove('rasa', 'diam'); show(); paint() }
+const able = () => send(JSON.stringify({ type: 'bisa', getar: !!navigator.vibrate && answer() !== 'suara', tanya: !!asking }))
+function onTurn(e) {
+  if (e.alpha == null && e.beta == null) return
+  const now = performance.now(), t = Math.abs(now - e.timeStamp) < 100 ? e.timeStamp : now, next = fromEvent(e.alpha ?? 0, e.beta ?? 0, e.gamma ?? 0)
+  if (last && t > last.t) speed = speed * .7 + angle(next, last.q) / (t - last.t) * 1000 * .3
+  last = { t, q: next }; q = next; seen = now
+  if (!swung && speed > 4) { swung = true; if (set && !asking) buzz('swing') } else if (swung && speed < 2.2) swung = false
+  send(new Float64Array([t, ...toScreen(q, yaw), set]).buffer); show()
+}
+function onData(data) {
+  if (typeof data !== 'string') return
+  const m = JSON.parse(data)
+  if (m.type === 'ping') send(JSON.stringify({ type: 'pong', t: m.t, hp: performance.now() }))
+  else if (m.type === 'hit') { if (asking) return; buzz(m.kind); knock(m.kind); if (m.kind !== 'tick' && m.kind !== 'soon') { const c = ['wrong', 'miss', 'dead'].includes(m.kind) ? 'salah' : 'hit'; document.body.classList.add(c); setTimeout(() => document.body.classList.remove(c), m.kind === 'dead' ? 900 : 90) } }
+  else if (m.type === 'rasa') { if (!asking) ask() }
+  else if (m.type === 'mode') { power = m.buzz ?? 1; thump = !!m.thump; at = m.at; paint(m) }
+  else if (m.type === 'ulang') { rtc?.close(); rtc = chan = null }
+}
+function paint(m = {}) {
+  const live = going && set && open() && !stuck && !gone && !asking, menu = live && (at === 'menu' || at === 'ketuk'); $('pause').hidden = !(live && at === 'main'); $('ok').hidden = !menu; $('row').hidden = !menu
+  if (!menu) return; if (m.item && $('item').textContent !== m.item) $('item').textContent = m.item
+  const how = at === 'ketuk' ? 'Tap when each line starts.' : 'Tilt up or down to move. Tap here or swing sideways.'; if ($('how').textContent !== how) $('how').textContent = how; $('back').textContent = at === 'ketuk' ? 'Undo' : 'Back'; $('back').style.opacity = m.back || at === 'ketuk' ? 1 : .35
+}
+function socket() {
+  if (gone || ws && ws.readyState < 2) return
+  ws = new WebSocket(`wss://${location.host}${location.pathname}hp`); ws.binaryType = 'arraybuffer'
+  ws.onmessage = e => onData(e.data); ws.onclose = e => { if (e.code === 4000) { gone = true; rtc?.close(); chan = null } }
+}
+// Jalur langsung tanpa lewat server. Kalau tidak bisa, jalur ws di atas tetap dipakai.
+async function straight() {
+  if (busy || gone || direct() || !self.RTCPeerConnection) return
+  busy = true; rtc?.close(); const pc = rtc = new RTCPeerConnection(), c = pc.createDataChannel('pedang', { ordered: false, maxRetransmits: 0 })
+  c.binaryType = 'arraybuffer'; c.onmessage = e => onData(e.data); c.onopen = () => { chan = c }; c.onclose = () => { if (chan === c) chan = null }
+  try {
+    await pc.setLocalDescription(await pc.createOffer())
+    await Promise.race([new Promise(r => { pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r() }), new Promise(r => setTimeout(r, 1000))])
+    const res = await fetch('janji', { method: 'POST', body: pc.localDescription.sdp })
+    if (res.ok) { await pc.setRemoteDescription({ type: 'answer', sdp: await res.text() }); await new Promise(r => setTimeout(r, 3000)) }
+  } catch {} finally { busy = false }
+}
+function show() {
+  document.body.style.setProperty('--on', going && set && open() ? 1 : 0)
+  if (!going) return
+  if (gone) return say('Another phone took over', 'Scan the code on the laptop again to use this one.')
+  if (!open()) return say('Looking for the laptop', 'Keep the game open there, and stay on the same Wi-Fi.')
+  if (performance.now() - seen > 1500) return blocked()
+  if (stuck) { stuck = false; $('move').hidden = $('copy').hidden = true }
+  if (!set && !asking && !answer()) return ask()
+  const q_ = !!asking; $('ya').hidden = $('tidak').hidden = !q_; document.body.classList.toggle('rasa', q_); document.body.classList.toggle('diam', asking === 'bantu')
+  if (q_) { $('ya').textContent = asking === 'bantu' ? 'Try again' : 'Yes'; $('tidak').textContent = asking === 'bantu' ? 'Use the speaker' : asking === 'suara' ? 'Skip' : 'No'
+    return asking === 'rasa' ? say('Feel this?', 'Hold the phone in your palm. It is shaking right now.') : asking === 'suara' ? say('And this?', 'A deep knock from the phone speaker. Turn the volume all the way up and feel it in your palm.') : say('Wake the motor', 'Turn off silent mode, Do Not Disturb and battery saver. Then open Sound and vibration in the phone settings: turn vibration on and push Touch and Media strength to the top.') }
+  if (!set) return say('Point at the laptop', 'Top edge toward the screen. Then tap anywhere.')
+  say(at === 'main' ? 'Swing' : 'Ready', at === 'main' ? 'Point at the floor to pause. Blade not straight? Hold still, point at the screen and tap.' : 'Look at the laptop.')
+}
+// Sebagian browser menutup sensor gerak tanpa pernah bertanya (Brave di Android sengaja begitu). Halaman tidak bisa membukanya,
+// jadi pemain diantar ke browser yang bisa, dengan alamat yang sama.
+const android = /Android/i.test(navigator.userAgent), name = navigator.brave ? 'Brave' : 'This browser'
+let stuck = false
+function blocked() {
+  stuck = true; $('go').hidden = true; $('copy').hidden = false
+  if (android) { $('move').hidden = false; $('move').textContent = 'Open in Chrome'; $('move').href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end` }
+  say(`${name} blocks motion`, android ? 'It never asks, so nothing here can turn it on. Chrome works. If the button does nothing, copy the link and paste it there.' : 'Copy the link and open it in Safari. Then tap Start and choose Allow.')
+}
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(location.href); $('copy').textContent = 'Copied' } catch { $('copy').textContent = 'Copy failed'; $('small').textContent = location.href } setTimeout(() => { $('copy').textContent = 'Copy link' }, 2500) }
+// Ketukan singkat saat HP diam meluruskan pedang. Jempol yang menempel lama atau tersentuh saat mengayun diabaikan.
+let down = 0
+addEventListener('pointerdown', () => { down = performance.now() })
+const press = key => { const id = Math.random(); for (const wait of [0, 60, 180]) setTimeout(() => send(JSON.stringify({ type: 'tombol', key, id })), wait) } // tiga kali: paketnya bisa hilang
+const straighten = () => { yaw = heading(q); set++; buzz('ok'); show() }
+$('ya').onclick = () => { if (asking === 'bantu') return ask(); done(asking === 'suara' ? 'suara' : 'ya') }
+$('tidak').onclick = () => { if (asking === 'rasa') { clearInterval(drum); navigator.vibrate?.(0); asking = tries++ ? 'suara' : 'bantu'; if (asking === 'suara') { knock('test', true); drum = setInterval(() => knock('test', true), 1500) } show() } else if (asking === 'bantu') { asking = 'suara'; knock('test', true); drum = setInterval(() => knock('test', true), 1500); show() } else done('ya') }
+$('pause').onclick = () => { press('pause'); $('pause').hidden = true }; $('ok').onpointerdown = () => press('ok'); $('back').onclick = () => press('back'); $('line').onclick = () => { if (q && speed < .9) straighten() }
+addEventListener('pointerup', e => { if (asking || e.target.closest('#pause,#ok,#row,#keys')) return; if (!going || !q || !open() || performance.now() - seen > 500 || performance.now() - down > 400 || speed > .9) return; straighten() })
+addEventListener('contextmenu', e => e.preventDefault())
+let lock = null; const awake = async () => { try { lock = await navigator.wakeLock?.request('screen') } catch {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && going) awake() })
+$('go').onclick = async () => {
+  if (!self.DeviceOrientationEvent) return blocked()
+  try { if (typeof DeviceOrientationEvent.requestPermission === 'function' && await DeviceOrientationEvent.requestPermission() !== 'granted') return blocked() } catch { return blocked() }
+  try { ac ??= new AudioContext({ latencyHint: 'interactive' }); ac.resume() } catch {} buzz('start')
+  $('go').hidden = true; seen = performance.now(); setTimeout(() => { going = true; show() }, 60)
+  addEventListener('deviceorientation', onTurn); awake()
+  try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.('portrait') } catch {}
+}
+socket(); straight(); setInterval(() => { socket(); straight(); show(); paint(); if (going) able() }, 1500)
+window.hp = () => ({ asking, felt, power, at, thump, direct: direct(), ws: ws?.readyState, set, going, speed, yaw })
+</script></body></html>
