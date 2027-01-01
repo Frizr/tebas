@@ -96,7 +96,7 @@ function tellPhone() { const menu = body.hasAttribute('data-menu') && ready; sen
 
 // Semua bunyi ada di suara.js. Browser menahan suara sampai ada klik, kecuali dibuka lewat "Main Tebas.cmd".
 const sound = new Sfx(); sound.volume = prefs.volume; sound.loud = prefs.loud; let ac, waiting = null
-if (online) sound.tube = new Tube($('video'), on => hint(on ? 'The song plays from YouTube. If the video waits, press play on it.' : '', on ? 'jalan' : '', 0))
+if (online) sound.tube = new Tube($('video'), on => hint(on ? 'The song plays from YouTube. If the video waits, press play on it.' : '', on ? 'jalan' : '', 0), () => later(0, () => { if (scene !== 'main') return; toMenu(); hint('YouTube stopped sending this song. Check the connection and try again, or use Add songs with your own file.', 'gagal', 12000) }))
 async function wake() {
   sound.wake(); if (sound.ctx.state !== 'running') await sound.ctx.resume(); if (sound.ctx.state !== 'running') return
   if (!ac) { ac = sound.ctx; sound.setVolume(prefs.volume); await sound.list; if (!['main', 'muat'].includes(scene)) sound.under() }

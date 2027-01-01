@@ -5,11 +5,12 @@ const script = () => api ??= new Promise((ok, no) => {
   if (window.YT?.Player) return ok(window.YT)
   window.onYouTubeIframeAPIReady = () => ok(window.YT); const s = Object.assign(document.createElement('script'), { src: 'https://www.youtube.com/iframe_api' }); s.onerror = () => { api = null; s.remove(); no(new Error('YouTube tidak terjangkau')) }; document.head.append(s)
 })
-const wait = ms => new Promise(r => setTimeout(r, ms)), HELD = .15
+const wait = ms => new Promise(r => setTimeout(r, ms)), HELD = .15, RETRY = 4000, GIVE_UP = 14000
 
 export class Tube {
+  // lost: dipanggil kalau videonya berhenti di tengah lagu dan tidak mau lanjut lagi.
   // ask: dipanggil kalau pemain harus menekan videonya sendiri (browser menahan putar otomatis, atau ada iklan).
-  constructor(box, ask) { this.box = box; this.ask = ask; this.id = null; this.turn = 0; this.on = false; this.lag = .28; this.volume = 1; this.lean = 0 }
+  constructor(box, ask, lost = () => {}) { this.box = box; this.ask = ask; this.lost = lost; this.id = null; this.turn = 0; this.on = false; this.lag = .28; this.volume = 1; this.lean = 0 }
   // Selesai kalau videonya sudah benar-benar sempat berjalan (iklan lewat, awal lagunya termuat), lalu dijeda lagi di detik nol.
   async load({ yt, geser = 0, long }) {
     const turn = ++this.turn; this.stop(); this.shift = geser; this.box.hidden = false; const YT = await script(), mine = () => { if (turn !== this.turn) throw new Error('batal') }; mine()
@@ -28,7 +29,7 @@ export class Tube {
   }
   // Detik lagu `from` seharusnya terdengar pada waktu performance.now() = at. Videonya disuruh mulai lebih awal sebesar jedanya.
   play(from, at) {
-    clearTimeout(this.soon); this.on = true; this.rolled = false; this.marks = []; this.seen = performance.now(); this.lean = from - at / 1000; const begin = from - this.shift, go = () => { this.told = performance.now(); this.player.playVideo() }
+    clearTimeout(this.soon); this.on = true; this.rolled = false; this.marks = []; this.seen = performance.now(); this.still = null; this.tried = false; this.lean = from - at / 1000; const begin = from - this.shift, go = () => { this.told = performance.now(); this.player.playVideo() }
     if (begin >= 0) { this.start = begin + this.lag; this.player.seekTo(this.start, true); go() } else { this.start = 0; this.told = 0; this.soon = setTimeout(go, (this.shift - this.lean) * 1000 - this.lag * 1000 - performance.now()) }
   }
   stop() { clearTimeout(this.soon); clearInterval(this.fade); this.on = false; this.player?.pauseVideo?.() }
@@ -39,15 +40,20 @@ export class Tube {
   // Jam lagu mengikuti jam video. Selisih kecil dikejar pelan-pelan tanpa pernah mundur; kalau videonya macet, baloknya ikut menunggu.
   step() {
     const now = performance.now(), gone = (now - this.seen) / 1000; if (!this.on || gone < .004) return; this.seen = now
-    const dt = Math.min(gone, .25), state = this.player.getPlayerState(), v = this.player.getCurrentTime() ?? 0
+    const state = this.player.getPlayerState(), v = this.player.getCurrentTime() ?? 0
+    // Videonya tidak maju: minta lagi sekali dari detik yang sama, lalu menyerah dengan penjelasan.
+    if (this.told && state !== 0 && v === this.last) {
+      this.still ??= now; const stuck = now - this.still
+      if (stuck > RETRY && !this.tried) { this.tried = true; this.player.loadVideoById({ videoId: this.id, startSeconds: v }) } else if (stuck > GIVE_UP) { this.stop(); this.id = null; this.lost(); return }
+    } else { if (state === 1 && this.still !== null) { this.still = null; this.tried = false } this.last = v }
     if (!this.rolled) {
       if (this.told && state === 1 && v > this.start + .01 && (v < this.start + 2 || now - this.told > 1500)) { this.rolled = true; const took = (now - this.told) / 1000 - (v - this.start); if (took > 0 && took < 1) this.lag += (took - this.lag) * .5 }
       else { this.lean = Math.min(this.lean, this.start + this.shift + HELD - now / 1000); return }
     }
     if (state === 0) return // videonya habis: jamnya jalan terus sampai balok terakhir
     if (state !== 1) { this.lean -= gone; this.marks = []; return }
-    const aim = v + this.shift - now / 1000; this.marks.push(aim); if (this.marks.length > 15) this.marks.shift()
-    const mid = this.marks.slice().sort((a, b) => a - b)[this.marks.length >> 1]; this.lean += Math.max(-dt, Math.min(dt, (mid - this.lean) * (1 - Math.exp(-dt / .25))))
+    const aim = v + this.shift - now / 1000; this.marks = this.marks.filter(m => now - m[0] < 300); this.marks.push([now, aim])
+    const mid = this.marks.map(m => m[1]).sort((a, b) => a - b)[this.marks.length >> 1]; this.lean += Math.max(-gone, Math.min(gone, (mid - this.lean) * (1 - Math.exp(-gone / .25))))
   }
   facts() { const at = this.at(performance.now()), p = this.player; return { rolled: this.rolled, state: p.getPlayerState(), lag: Math.round(this.lag * 1000), away: Math.round((at - p.getCurrentTime() - this.shift) * 1000), id: this.id } }
   at(now) { this.step(); return now / 1000 + this.lean }
