@@ -3,11 +3,12 @@
 
 // Lagu dan tempatnya. Yang punya `cari` adalah lagu pilihan pemain: berkasnya diseret sendiri ke jendela game dan dikenali dari namanya.
 // Yang `bebas` berlisensi CC0 dari pembuatnya. Sisanya berhak cipta: hanya untuk laptop ini, tidak pernah ikut git atau hasil build.
+// yt = rekaman yang sama di kanal resmi artisnya, diputar di versi online. geser = detik lagu saat videonya di detik nol.
 export const SONGS = [
-  { file: 'one-more-time.mp3', long: 212.27, name: '...Baby One More Time', from: 'Britney Spears', place: 'lorong', drop: 39.91, cari: 'one ?more ?time' },
-  { file: 'hong-kong.mp3', long: 216.99, name: 'Hong Kong', from: 'The Weeknd', place: 'terowongan', drop: 79.31, cari: 'hong ?kong' },
-  { file: 'hey-jude.mp3', long: 427.39, name: 'Hey Jude', from: 'The Beatles', place: 'lentera', drop: 189.21, cari: 'hey ?jude' },
-  { file: 'do-i-wanna-know.mp3', long: 273.48, name: 'Do I Wanna Know?', from: 'Arctic Monkeys', place: 'kabel', drop: 96.16, cari: 'i ?wanna ?know' },
+  { file: 'one-more-time.mp3', yt: '91Niv2q4gvc', geser: -0.097, long: 212.27, name: '...Baby One More Time', from: 'Britney Spears', place: 'lorong', drop: 39.91, cari: 'one ?more ?time' },
+  { file: 'hong-kong.mp3', yt: '3QZOazpGIQc', geser: 0.006, long: 216.99, name: 'Hong Kong', from: 'The Weeknd', place: 'terowongan', drop: 79.31, cari: 'hong ?kong' },
+  { file: 'hey-jude.mp3', yt: 'GAZa3pd-PqY', geser: 0.004, long: 427.39, name: 'Hey Jude', from: 'The Beatles', place: 'lentera', drop: 189.21, cari: 'hey ?jude' },
+  { file: 'do-i-wanna-know.mp3', yt: 'pqrUQrAcfo4', geser: -0.157, long: 273.48, name: 'Do I Wanna Know?', from: 'Arctic Monkeys', place: 'kabel', drop: 96.16, cari: 'i ?wanna ?know' },
   { file: 'in-love.mp3', long: 174.54, name: 'In Love With Myself', from: 'Cyberpunk: Edgerunners 2', place: 'bulan', drop: 44.03 },
   { file: 'watson.mp3', long: 190.82, name: 'Watson', from: 'Petite Meller ft. Oslo Green', place: 'kota', drop: 156.14 },
   { file: 'flying-temple.mp3', name: 'Flying Temple', from: 'Tricks & Traps', place: 'langit', drop: 20.63, bebas: true },

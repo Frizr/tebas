@@ -1,6 +1,7 @@
 import { World } from './dunia.js'
 import { chant } from './kata.js'
 import { Writer } from './lirik.js'
+import { Tube } from './tayang.js'
 import { Sfx } from './suara.js'
 import { Room } from './bareng.js'
 import { Clock, Pose, slerp, turn } from './gerak.js'
@@ -95,6 +96,7 @@ function tellPhone() { const menu = body.hasAttribute('data-menu') && ready; sen
 
 // Semua bunyi ada di suara.js. Browser menahan suara sampai ada klik, kecuali dibuka lewat "Main Tebas.cmd".
 const sound = new Sfx(); sound.volume = prefs.volume; sound.loud = prefs.loud; let ac, waiting = null
+if (online) sound.tube = new Tube($('video'), on => hint(on ? 'The song plays from YouTube. If the video waits, press play on it.' : '', on ? 'jalan' : '', 0))
 async function wake() {
   sound.wake(); if (sound.ctx.state !== 'running') await sound.ctx.resume(); if (sound.ctx.state !== 'running') return
   if (!ac) { ac = sound.ctx; sound.setVolume(prefs.volume); await sound.list; if (!['main', 'muat'].includes(scene)) sound.under() }
@@ -116,6 +118,7 @@ await sound.list
 const RANK = s => { const k = SONGS.findIndex(a => a.file === s.file); return k < 0 ? 4.5 : k }
 async function add(s) { const r = await fetch(`/peta/${s.file.replace('.mp3', '.json')}`); if (!r.ok) return null; const map = await r.json(), one = { ...s, map, tempo: new Tempo(map), lights: new Lights(map), words: parseLrc(online ? await far.read(s.file.replace('.mp3', '.lrc')) ?? '' : await (await fetch(`/lagu/${s.file.replace('.mp3', '.lrc')}`)).text()) }; songs = songs.filter(a => a.file !== s.file); songs.push(one); songs.sort((a, b) => RANK(a) - RANK(b)); return one }
 if (online) for (const file of await far.names()) { const s = SONGS.find(s => s.file === file), blob = s && await far.read(file); if (blob) { sound.own[file] = URL.createObjectURL(blob); sound.available.push(s) } }
+if (online) for (const s of SONGS) if (s.yt && !sound.available.some(a => a.file === s.file)) sound.available.push(s)
 for (const s of await (await fetch('/lagu/tambahan.json')).json()) if (!sound.available.some(a => a.file === s.file)) sound.available.push(s)
 for (const s of [...sound.available]) if (PLACES[s.place]) await add(s)
 const wanted = () => SONGS.filter(s => s.cari && !songs.some(a => a.file === s.file)) // lagu pilihan pemain yang berkasnya belum ada
@@ -123,14 +126,14 @@ const wanted = () => SONGS.filter(s => s.cari && !songs.some(a => a.file === s.f
 Object.assign(CUTS, { lagu: [.235, .5, -80, 3.1, .74], ruang: [.235, .5, -80, 3.1, .74], bebas: [.235, .5, -80, 3.1, .74], level: [.225, .5, -97, 3.1, .70] })
 const next = (list, v) => list[(list.indexOf(v) + 1) % list.length], bestOf = (s, level) => saved.record?.[`${s.file} ${level}`] ?? 0
 const BUZZ = { 0: 'Off', .6: 'Normal', 1: 'Strong' }
-const shelf = free => songs.flatMap((s, i) => !!s.bebas === free ? [{ i, name: s.name, note: `${PLACES[s.place].name}. ${s.from}, ${Math.round(s.map.bpm)} beats a minute, ${Math.floor(s.map.end / 60)}:${String(Math.floor(s.map.end % 60)).padStart(2, '0')}.${s.words.length ? ' With lyrics.' : ''}`, set: () => { picked = i }, go: 'level' }] : [])
-const mixed = () => songs.some(s => sound.own[s.file]) // versi online: pemain sudah memasukkan lagunya sendiri
+const shelf = free => songs.flatMap((s, i) => !!s.bebas === free ? [{ i, name: s.name, note: `${PLACES[s.place].name}. ${s.from}, ${Math.round(s.map.bpm)} beats a minute, ${Math.floor(s.map.end / 60)}:${String(Math.floor(s.map.end % 60)).padStart(2, '0')}.${s.words.length ? ' With lyrics.' : ''}${sound.far(s) ? ' Plays from YouTube.' : ''}`, set: () => { picked = i }, go: 'level' }] : [])
+const mixed = () => songs.some(s => !s.bebas)
 const home = () => songs[picked]?.bebas && (!online || mixed()) ? 'bebas' : 'lagu'
 const PAGES = {
   utama: () => guest ? ({ title: 'Tebas', items: [
     { name: 'Ready', note: 'The host picks the song. It starts by itself.' },
     { name: 'How to play', note: 'Six short steps with your own sword.', run: () => lessons(toMenu) },
-    { name: 'Settings', note: 'Sound and effects.', go: 'atur' }, ...(online ? [{ name: 'Add songs', note: 'Your own mp3 files. They stay in this browser.', flip: () => $('berkas').click() }] : [])] }) : ({ title: 'Tebas', items: [
+    { name: 'Settings', note: 'Sound and effects.', go: 'atur' }, ...(online ? [{ name: 'Add songs', note: 'Your own mp3 and lyric files. They stay in this browser.', flip: () => $('berkas').click() }] : [])] }) : ({ title: 'Tebas', items: [
     { name: 'Play', note: songs.length ? 'Pick a song, then a level.' : 'No songs yet. Put mp3 files in the lagu folder.', go: songs.length ? 'lagu' : null },
     { name: 'With friends', note: room.crowd ? `${room.list.length} players in your room.` : 'Send a link. Everyone cuts the same song.', go: 'ruang' },
     { name: 'How to play', note: 'Six short steps with your own sword.', run: () => lessons(toMenu) },
@@ -145,7 +148,7 @@ const PAGES = {
     ...songs.filter(s => !s.bebas).map(s => ({ s, name: s.name, value: s.words.length ? 'Added' : 'Empty', note: s.words.length ? `${s.words.length} lines. Open to change them.` : 'Paste the words or drop an .lrc file. Needs the laptop keyboard once.', open: async () => writer.show(s, await (await fetch(`/lagu/${s.file.replace('.mp3', '.lrc')}`)).text()) })),
     { name: 'Show', value: prefs.words ? 'On' : 'Off', note: 'Big words while you play. Songs without lyrics get short shouts made for this game.', flip: () => { prefs.words = !prefs.words } },
     { name: 'Back', note: 'To the main menu.', go: 'utama', back: true }] }),
-  lagu: () => online ? ({ title: 'Songs', items: [...shelf(!mixed()), ...(mixed() ? [{ name: 'Free tracks', note: 'Five songs their makers gave away for anyone to use.', go: 'bebas' }] : []), { name: 'Add songs', note: 'Your own mp3 files. They stay in this browser.', flip: () => $('berkas').click() }, { name: 'Back', note: 'To the main menu.', go: 'utama', back: true }] }) : ({ title: 'Songs', items: [
+  lagu: () => online ? ({ title: 'Songs', items: [...shelf(!mixed()), ...(mixed() ? [{ name: 'Free tracks', note: 'Five songs their makers gave away for anyone to use.', go: 'bebas' }] : []), { name: 'Add songs', note: 'Your own mp3 and lyric files. They stay in this browser.', flip: () => $('berkas').click() }, { name: 'Back', note: 'To the main menu.', go: 'utama', back: true }] }) : ({ title: 'Songs', items: [
     ...shelf(false), ...wanted().map(s => ({ place: s.place, name: s.name, value: 'Add file', note: `${PLACES[s.place].name} is ready. Drag your ${s.from} file onto this window and the blocks build themselves.`, flip: () => { if (navigator.userActivation?.isActive) $('berkas').click(); hint(`Add ${s.name}: on the laptop, drag your song file onto this window.`) } })),
     ...(songs.some(s => s.bebas) ? [{ name: 'Free tracks', note: 'Five songs their makers gave away for anyone to use.', go: 'bebas' }] : []),
     { name: 'Back', note: 'To the main menu.', go: 'utama', back: true }] }),
@@ -190,7 +193,7 @@ function point(i, silent) {
   const a = $('about'); if (a.textContent !== current[i].note) { a.textContent = current[i].note; a.classList.remove('new'); void a.offsetWidth; a.classList.add('new') }
 }
 // Lagu yang disorot langsung terdengar, mulai sedikit sebelum drop-nya.
-function preview(item) { const s = songs[item.i], place = s?.place ?? item.place; if (!place) return; later(200, () => { if (!['lagu', 'bebas'].includes(page) || current[focus] !== item) return; if (place !== world.place) { world.go(place); if (!calm()) world.jolt = .5 } if (!s) return; sound.tune(s.map); if (!ac) return; const k = sound.available.findIndex(a => a.file === s.file); if (sound.song !== k) { sound.pick(k); sound.audio.currentTime = Math.max(0, (s.map.drops[0] ?? 30) - 4) } }) }
+function preview(item) { const s = songs[item.i], place = s?.place ?? item.place; if (!place) return; later(200, () => { if (!['lagu', 'bebas'].includes(page) || current[focus] !== item) return; if (place !== world.place) { world.go(place); if (!calm()) world.jolt = .5 } if (!s || sound.far(s)) return; sound.tune(s.map); if (!ac) return; const k = sound.available.findIndex(a => a.file === s.file); if (sound.song !== k) { sound.pick(k); sound.audio.currentTime = Math.max(0, (s.map.drops[0] ?? 30) - 4) } }) }
 // Lagu baru dari pemain. Berkasnya hanya sampai ke laptop ini.
 const AUDIO = /\.(mp3|m4a|aac|flac|wav|ogg|opus|webm|mp4)$/i; let taking = false, hide = 0
 function hint(text, kind = '', long = 7000) { const box = $('masuk'); clearTimeout(hide); box.textContent = text; box.className = kind; box.hidden = !text; if (long) hide = setTimeout(() => hint('', '', 0), long) }
@@ -256,19 +259,19 @@ function enter() {
   sheet.go(to, calm() ? 0 : 900); openMenu(to, { enter: true, delay: calm() ? 0 : .32 })
 }
 function leaveMenu() { inside = false; ready = false; if (!game) show('pintu'); body.toggleAttribute('data-menu', false); body.toggleAttribute('data-hero', false); sheet.clear(); $('about').textContent = ''; sheet.go('pintu', 620) }
-function toMenu() { if (room.live) { if (!guest) room.send({ type: 'r:selesai' }); room.end() } game = null; $('result').hidden = true; world.clearRolls(); world.hot = 0; world.words.clear(); sound.endPlay(); show('menu'); sound.under(); openMenu('utama', { back: true }) }
+function toMenu() { if (room.live) { if (!guest) room.send({ type: 'r:selesai' }); room.end() } game = null; $('result').hidden = true; world.clearRolls(); world.hot = 0; world.words.clear(); sound.endPlay(); sound.tube?.close(); show('menu'); sound.under(); openMenu('utama', { back: true }) }
 
 /* Permainan. */
 async function start(i, level) {
   $('result').hidden = true; saved.level = level; save()
   if (ac?.state !== 'running') { waiting = () => start(i, level); game = null; show('muat'); sheet.go('main', 760); return }
   if (!saved.taught) { lessons(() => start(i, level)); return }
-  if (!guest && room.crowd) { const { file, name, from, place, bebas } = songs[i]; game = null; show('muat'); sheet.go('main', 760); room.send({ type: 'r:lagu', level, song: { file, name, from, place, bebas: !!bebas } }); return }
+  if (!guest && room.crowd) { const { file, name, from, place, bebas, yt } = songs[i]; game = null; show('muat'); sheet.go('main', 760); room.send({ type: 'r:lagu', level, song: { file, name, from, place, bebas: !!bebas }, long: online && !!yt }); return }
   room.end(); if (await load(i, level)) { show('main'); sound.play(-2.4); hud() }
 }
 async function load(i, level) {
   $('result').hidden = true; world.clearRolls(); game = null; show('muat'); world.shift = 0; sheet.go('main', 760); const s = songs[i]; sound.audio.pause(); picked = i; world.go(s.place)
-  try { await Promise.all([sound.ready(s.file), world.open(s.place)]) } catch { toMenu(); return false }
+  try { await Promise.all([sound.ready(s.file), world.open(s.place)]) } catch (e) { if (e.message === 'batal') return false; toMenu(); if (sound.far(s)) hint(`YouTube did not play ${s.name}. Check the connection, or use Add songs with your own file.`, 'gagal', 9000); return false }
   game = { i, level, score: new Score(chart(s.map, level), { offset: saved.offset ?? 0 }), next: 0, end: s.map.end + 1.4, time: -2.4, song: s, dead: null }; world.life = 1; $('retak').replaceChildren()
   sound.tune(s.map); const card = { t: -1.6, end: 1.6, words: s.name.split(' ').map((text, k) => ({ t: -1.6 + k * .27, text })) }, sung = prefs.words ? s.words.length ? s.words : chant(s.map, PLACES[s.place]) : []
   world.words.load(sung[0]?.t < 1.6 ? sung : [card, ...sung]); hintAt = performance.now(); return true
@@ -299,7 +302,7 @@ function crack(x, y) {
 }
 function finish(failed = false) {
   const s = game.score, key = `${songs[game.i].file} ${game.level}`, record = !failed && s.total > (saved.record?.[key] ?? 0), far = Math.round(Math.min(1, Math.max(0, game.time / game.song.map.end)) * 100); saved.record = { ...saved.record, ...(record && { [key]: s.total }) }; saved.offset = s.offset; save()
-  world.clearRolls(); world.hot = 0; world.words.clear(); show('hasil'); sound.endPlay(); sound.under(); if (!failed) sound.boom(); later(calm() ? 0 : 500, () => $('retak').replaceChildren()); $('judul').textContent = failed ? 'Failed' : 'Score'; $('result').toggleAttribute('data-failed', failed); const { miss, ...hit } = s.count, cut = Object.values(hit).reduce((a, b) => a + b, 0)
+  world.clearRolls(); world.hot = 0; world.words.clear(); show('hasil'); sound.endPlay(); sound.tube?.close(); sound.under(); if (!failed) sound.boom(); later(calm() ? 0 : 500, () => $('retak').replaceChildren()); $('judul').textContent = failed ? 'Failed' : 'Score'; $('result').toggleAttribute('data-failed', failed); const { miss, ...hit } = s.count, cut = Object.values(hit).reduce((a, b) => a + b, 0)
   $('facts').replaceChildren(...[['Accuracy', `${Math.round(s.accuracy * 100)}%`], ['Best combo', s.best], ['Cut', `${cut}/${cut + miss}`], ['Level', LEVELS[game.level].name]].flatMap(([k, v]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: v })]))
   $('note').textContent = `${failed ? `Energy ran out at ${far}% of the song. ` : record ? 'New record. ' : `Your record: ${(saved.record[key] ?? 0).toLocaleString('en')}. `}${s.count.perfect} perfect, ${s.count.great} great, ${s.count.good} early or late, ${s.count.wrong} wrong way, ${s.count.miss} missed.`
   if (room.live) { room.mine(s.total, s.combo, s.accuracy, true); standing() }
@@ -401,6 +404,7 @@ setInterval(() => { const a = middle(ages); $('data').hidden = !(a > 45); $('dat
 // Browser sesekali memberi satu bacaan jam suara yang meloncat. Loncatan sesaat diabaikan; yang menetap diikuti.
 let tick = { zero: null, lean: 0, odd: 0 }, jumps = []
 function clockAt(now) {
+  if (sound.tubing) return sound.songAt(now) - prefs.sync / 1000 // jam videonya sudah diratakan di tayang.js
   const lean = sound.songAt(now) - prefs.sync / 1000 - now / 1000, away = lean - tick.lean
   if (tick.zero !== sound.zero) tick = { zero: sound.zero, lean, odd: 0 }
   else if (Math.abs(away) < .025) { tick.lean += away * .05; tick.odd = 0 } else { if (++tick.odd > 8) { tick.lean = lean; tick.odd = 0 } jumps.push([+(now / 1000 + tick.lean).toFixed(2), Math.round(away * 1000), tick.odd]); if (jumps.length > 60) jumps.shift() }
@@ -457,7 +461,7 @@ function frame() {
 }
 const p95 = a => a.length ? a.slice().sort((x, y) => x - y)[Math.floor(a.length * .95)] : NaN
 show('pintu'); sound.quiet = guest && !online; if (!guest) sound.greet().then(ok => { if (ok) wake() })
-window.uji = () => ({ mouse, room: { link: room.link, id: room.id, list: room.list, rank: room.rank, trip: room.clock.trip }, heard: scene === 'main' && !game?.how && sound.source ? sound.songAt(performance.now()) : null, stage, scene, page, focus, open: ready, armed, items: current.map(c => c.name), lesson: game?.how ? game.lesson : null, waiting: world.pieces.filter(p => p.fly?.wait).map(p => [p.fly.lane, p.fly.row, p.fly.dir]), told, set, total, direct: direct(), trip: clock.trip, age: { mid: middle(ages), p95: p95(ages) }, gap: { mid: middle(gaps), p95: p95(gaps) }, cuts: world.cuts, words: world.words.on, lines: world.words.lines.length, writer: writer.mode, ready: world.ready, pace: world.pace, ratio: world.ratio, q: world.q, pieces: world.pieces.length, calls: world.renderer.info.render.calls, link: code.link, sound: ac?.state, place: world.place, life: world.life, energy: game?.score?.energy, dead: !!game?.dead, late: sound.late, lead, songs: songs.map(s => s.name),
+window.uji = () => ({ mouse, video: sound.tubing ? sound.tube.facts() : null, room: { link: room.link, id: room.id, list: room.list, rank: room.rank, trip: room.clock.trip }, heard: scene === 'main' && !game?.how && sound.source ? sound.songAt(performance.now()) : null, stage, scene, page, focus, open: ready, armed, items: current.map(c => c.name), lesson: game?.how ? game.lesson : null, waiting: world.pieces.filter(p => p.fly?.wait).map(p => [p.fly.lane, p.fly.row, p.fly.dir]), told, set, total, direct: direct(), trip: clock.trip, age: { mid: middle(ages), p95: p95(ages) }, gap: { mid: middle(gaps), p95: p95(gaps) }, cuts: world.cuts, words: world.words.on, lines: world.words.lines.length, writer: writer.mode, ready: world.ready, pace: world.pace, ratio: world.ratio, q: world.q, pieces: world.pieces.length, calls: world.renderer.info.render.calls, link: code.link, sound: ac?.state, place: world.place, life: world.life, energy: game?.score?.energy, dead: !!game?.dead, late: sound.late, lead, songs: songs.map(s => s.name),
   jumps, stalls, last: world.last, game: game?.score && { time: game.time, total: game.score.total, combo: game.score.combo, count: game.score.count, offset: game.score.offset, end: game.end, missed: game.score.notes.filter(n => n.done === 'miss').map(n => [n.t, n.lane, n.row, n.dir]), left: game.score.notes.filter(n => !n.done).length, notes: game.score.notes.filter(n => !n.done && n.t > game.time - .3).slice(0, 6) } })
 window.coba = (i, level, place) => { saved.taught = true; prefs.fail = false; if (place) songs[i].place = place; return start(i, level) }
 window.kilat = () => world.splitMoon(.4)

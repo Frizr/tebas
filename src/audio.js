@@ -66,10 +66,10 @@ export class Sound {
   }
   endPlay() { if (!this.source) return; try { this.source.stop() } catch { /* belum sempat mulai */ } this.source.disconnect(); this.source = null }
   // Detik lagu yang sedang TERDENGAR pada waktu performance.now() tertentu, termasuk jeda pengeras suara.
-  songAt(now) {
+  songAt(now) { return this.heard(now) - this.zero }
+  heard(now) {
     const s = this.ctx.getOutputTimestamp?.()
-    const heard = s?.performanceTime > 0 ? s.contextTime + (now - s.performanceTime) / 1000 : this.ctx.currentTime - (this.ctx.outputLatency || 0) + (now - performance.now()) / 1000
-    return heard - this.zero
+    return s?.performanceTime > 0 ? s.contextTime + (now - s.performanceTime) / 1000 : this.ctx.currentTime - (this.ctx.outputLatency || 0) + (now - performance.now()) / 1000
   }
   duck(open) { this.muffle?.frequency.setTargetAtTime(open ? 19000 : 700, this.ctx.currentTime, open ? .01 : .5) }
   beat() {

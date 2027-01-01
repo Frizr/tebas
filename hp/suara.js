@@ -22,17 +22,32 @@ export class Sfx extends Sound {
   // Keras tebasan mengikuti keras lagu, jadi perbandingannya selalu sama.
   get share() { return this.loud * (.16 + .62 * this.volume ** 2) }
   setLoud(v) { this.loud = v; this.fx?.gain.setTargetAtTime(this.share, this.ctx.currentTime, .03) }
-  setVolume(v) { super.setVolume(v); if (this.trim) this.fx.gain.setTargetAtTime(this.share, this.ctx.currentTime, .03) }
+  setVolume(v) { super.setVolume(v); this.tube?.setVolume(v); if (this.trim) this.fx.gain.setTargetAtTime(this.share, this.ctx.currentTime, .03) }
   tune(map) { if (map?.steps) this.key = { root: map.root, steps: map.steps }; this.map = map }
   // Di bagian lagu yang pelan tebasannya ikut pelan, supaya tidak menutupi vokal atau pianonya.
   near(t) { const { beats, loud } = this.map ?? {}; if (t === null || !loud?.length) return 1; let i = beats.findIndex(b => b > t + .03); i = i < 0 ? loud.length - 1 : Math.max(0, i - 1); const l = ((loud[i - 1] ?? loud[i]) + loud[i] * 2 + (loud[i + 1] ?? loud[i])) / 4; return Math.min(1, Math.max(.55, .25 + .85 * l)) }
-  play(from) { this.reset(); super.play(from) }
+  play(from) { this.reset(); const tube = this.track?.tube; super.play(from); if (tube) { const now = performance.now(); this.tube.setVolume(this.volume); this.tube.play(from, now + (from - super.songAt(now)) * 1000) } }
   // quiet: layar teman. Menunya tanpa musik, karena musiknya sudah ada di laptop tuan rumah.
   under() { this.reset(); if (!this.quiet) super.under() }
   drop(after) { if (!this.quiet) super.drop(after) }
   // Di layar teman, lagu milik tuan rumah bisu: jamnya tetap jalan, musiknya terdengar dari laptop tuan rumah.
-  pick(i) { if (!this.available[i].sunyi) return super.pick(i); this.song = i; this.audio.pause() }
-  async ready(file) { const s = this.available.find(a => a.file === file); if (!s?.sunyi) return super.ready(file); return this.track = { file, buffer: new AudioBuffer({ length: 8000 * 900, sampleRate: 8000 }) } }
+  // tube: pemutar YouTube (hanya versi online). Lagu yang berkasnya dipunyai pemain sendiri tetap memakai berkas itu.
+  far(s) { return !!this.tube && !!s?.yt && !this.own[s.file] }
+  pick(i) { const s = this.available[i]; if (this.far(s)) return; if (!s.sunyi) return super.pick(i); this.song = i; this.audio.pause() }
+  async ready(file) {
+    const s = this.available.find(a => a.file === file), still = () => this.track = { file, buffer: new AudioBuffer({ length: 8000 * 900, sampleRate: 8000 }) }; this.tube?.close()
+    if (this.far(s)) { await this.tube.load(s); still().tube = true; return this.track }
+    return s?.sunyi ? still() : super.ready(file)
+  }
+  get tubing() { return !!this.tube?.on && !!this.source }
+  songAt(now) { if (!this.tubing) return super.songAt(now); const t = this.tube.at(now); this.zero = this.heard(now) - t; return t }
+  endPlay() { super.endPlay(); this.tube?.stop() }
+  // Video tidak bisa didengar oleh penganalisis suara, jadi denyut lampunya dihitung dari peta ketukan.
+  beat() {
+    if (!this.tubing) return super.beat()
+    const t = this.tube.at(performance.now()), { beats = [], loud = [] } = this.map ?? {}; let i = beats.findIndex(b => b > t); i = (i < 0 ? beats.length : i) - 1; const gone = i < 0 ? 9 : t - beats[i]
+    this.level = Math.exp(-gone * 7) * (.35 + .65 * (loud[i] ?? .6)); for (let k = 0; k < this.bins.length; k++) this.bins[k] = k < 90 ? 235 * this.level * (1 - k / 90) : 0; return this.level
+  }
   reset() { if (!this.dip) return; const t = this.ctx.currentTime; this.dip.gain.cancelScheduledValues(t); this.dip.gain.setTargetAtTime(REST, t, .01); this.lastBeat = null }
   // Jeda dari kartu suara ke telinga, dalam detik.
   get late() { return this.ctx ? this.ctx.outputLatency || this.ctx.baseLatency || 0 : 0 }
@@ -78,10 +93,10 @@ export class Sfx extends Sound {
     if (big) { this.put(this.sub, 1.15, { when, room: .2 }); this.put(this.slice(), .5, { when: when + .012, rate: .7, pan: -.5, room: .9 }); this.put(this.slice(), .5, { when: when + .012, rate: 1.2, pan: .5, room: .9 }) }
   }
   // Meleset: lagunya tertutup sesaat, seperti gitar yang putus di game band.
-  cover(amount = 1, long = .2) { const f = this.muffle?.frequency; if (!f || !this.source) return; const t = this.ctx.currentTime; f.cancelScheduledValues(t); f.setTargetAtTime(19000 - 18500 * amount, t, .008); f.setTargetAtTime(19000, t + long, .07) }
+  cover(amount = 1, long = .2) { if (this.tubing) return this.tube.duck(long); const f = this.muffle?.frequency; if (!f || !this.source) return; const t = this.ctx.currentTime; f.cancelScheduledValues(t); f.setTargetAtTime(19000 - 18500 * amount, t, .008); f.setTargetAtTime(19000, t + long, .07) }
   lost() { const t = this.ctx?.currentTime ?? 0; if (t - this.lastLost < .06) return; this.lastLost = t; this.cover(1, .22); this.put(this.dull, .75) }
   // Tenaga habis: pitanya berhenti berputar.
-  tapeStop(long = 1.3) { const s = this.source, c = this.ctx; if (!s) return; const t = c.currentTime, g = this.dip.gain; s.playbackRate.setValueAtTime(1, t); s.playbackRate.linearRampToValueAtTime(.04, t + long); g.cancelScheduledValues(t); g.setValueAtTime(REST, t); g.setValueAtTime(REST, t + long * .7); g.linearRampToValueAtTime(0, t + long); this.put(this.sub, .9, { at: long * .82, rate: .8, room: .5 }) }
+  tapeStop(long = 1.3) { const s = this.source, c = this.ctx; if (!s) return; if (this.tubing) this.tube.out(long); const t = c.currentTime, g = this.dip.gain; s.playbackRate.setValueAtTime(1, t); s.playbackRate.linearRampToValueAtTime(.04, t + long); g.cancelScheduledValues(t); g.setValueAtTime(REST, t); g.setValueAtTime(REST, t + long * .7); g.linearRampToValueAtTime(0, t + long); this.put(this.sub, .9, { at: long * .82, rate: .8, room: .5 }) }
   swish(power, pan) { this.put(this.wind, .05 + .07 * power, { pan }) }
   splash(hard, pan) { this.put(this.drip, .07 * hard, { pan, room: .3 }) }
   lift() { this.put(this.slice(), .3, { rate: 1.5, room: .9 }) } // pengali naik

@@ -61,7 +61,7 @@ Open **With friends**, copy the link and send it to up to seven people on the sa
 
 `node tools/online.mjs` builds a static site into `online/`, and `vercel.json` deploys it as is. There is no game server: the phone and friends connect straight to the host's browser over WebRTC, and `api/pos.js` is only a mailbox for the introduction. If a network blocks direct connections, multiplayer messages go through that mailbox instead. On a phone you can also play with a finger.
 
-Only the five free tracks are deployed. **Add songs** loads your own files into your browser's storage, where they stay. With the local server running, http://127.0.0.1:4196/kirim does it in one click. `node tests/online.mjs <image folder>` tests all of this.
+Only the five free tracks are deployed. The commercial songs play from the official recording on YouTube: every player streams the video in their own browser, and the blocks follow the video's clock. An advertisement, if there is one, runs before the countdown. **Add songs** loads your own files into your browser's storage, where they stay. With the local server running, http://127.0.0.1:4196/kirim does it in one click. `node tests/online.mjs <image folder>` tests all of this.
 
 ## Rules
 
@@ -75,7 +75,7 @@ Only the five free tracks are deployed. **Add songs** loads your own files into 
 
 Five free tracks are included. To add your own, drag an audio file onto the window (mp3, m4a, flac, wav or ogg, 30 seconds to 15 minutes). This needs Python with NumPy, plus ffmpeg, and takes about half a minute.
 
-Some maps in `hp/peta/` belong to commercial songs. Those recordings and their lyrics are **not** in this repository, and the server never sends them to other players: in multiplayer, guests hear the music from the host's laptop.
+Some maps in `hp/peta/` belong to commercial songs. Those recordings and their lyrics are **not** in this repository, and the server never sends them to other players: in local multiplayer, guests hear the music from the host's laptop, and online each player streams it from YouTube.
 
 Lyrics can be pasted or dropped in as `.lrc` files from the **Lyrics** menu. `tools/lirik_waktu.py` and `tools/lirik_pas.py` can time a plain text file to the singing with a speech model that runs on your own computer.
 
@@ -83,7 +83,7 @@ Lyrics can be pasted or dropped in as `.lrc` files from the **Lyrics** menu. `to
 
 - Motion data goes from the phone to the laptop and is never stored.
 - The phone page and the friends page each need a random key from their link. The friends page stays closed until you open a room.
-- The local version makes no requests to outside servers. The online version asks public STUN servers (Google, Cloudflare) for its network address so that two devices can connect.
+- The local version makes no requests to outside servers. The online version asks public STUN servers (Google, Cloudflare) for its network address so that two devices can connect. It contacts YouTube only when you pick a song that plays from there.
 
 ## Code map
 

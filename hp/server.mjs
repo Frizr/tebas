@@ -48,7 +48,7 @@ const tell = (to, msg) => to?.readyState === 1 && to.send(JSON.stringify(msg))
 
 // Pintu laptop. Host diperiksa supaya situs lain tidak bisa menyamar lewat DNS.
 const mine = req => [`127.0.0.1:${LOCAL}`, `localhost:${LOCAL}`].includes(req.headers.host)
-const files = { '/': 'layar.html', '/logo.svg': 'logo.svg', '/logo.png': 'logo.png', '/layar.js': 'layar.js', '/layar.css': 'layar.css', '/dunia.js': 'dunia.js', '/cahaya.js': 'cahaya.js', '/panggung.js': 'panggung.js', '/tempat.js': 'tempat.js', '/kata.js': 'kata.js', '/suara.js': 'suara.js', '/lirik.js': 'lirik.js', '/pedang.js': 'pedang.js', '/gerak.js': 'gerak.js', '/bareng.js': 'bareng.js', '/potong.js': 'potong.js', '/nilai.js': 'nilai.js' }
+const files = { '/': 'layar.html', '/logo.svg': 'logo.svg', '/logo.png': 'logo.png', '/layar.js': 'layar.js', '/layar.css': 'layar.css', '/dunia.js': 'dunia.js', '/cahaya.js': 'cahaya.js', '/panggung.js': 'panggung.js', '/tempat.js': 'tempat.js', '/kata.js': 'kata.js', '/suara.js': 'suara.js', '/tayang.js': 'tayang.js', '/lirik.js': 'lirik.js', '/pedang.js': 'pedang.js', '/gerak.js': 'gerak.js', '/bareng.js': 'bareng.js', '/potong.js': 'potong.js', '/nilai.js': 'nilai.js' }
 const shared = ['audio.js', 'lyric.js', 'paper.js', 'pose.js', 'stage.js'] // dipakai bersama game utama
 const songs = join(here, '../lagu'), extra = join(songs, 'tambahan.json')
 const added = () => { try { return JSON.parse(readFileSync(extra, 'utf8')) } catch { return [] } }
