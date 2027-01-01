@@ -14,18 +14,21 @@ export class Tube {
   // Selesai kalau videonya sudah benar-benar sempat berjalan (iklan lewat, awal lagunya termuat), lalu dijeda lagi di detik nol.
   async load({ yt, geser = 0, long }) {
     const turn = ++this.turn; this.stop(); this.shift = geser; this.box.hidden = false; const YT = await script(), mine = () => { if (turn !== this.turn) throw new Error('batal') }; mine()
+    this.fail = 0; this.blocked = false
+    // Pemutar yang sama dipakai untuk semua lagu: di HP, sentuhan pertama pada videonya berlaku terus untuk pemutar itu.
+    if (this.id !== yt && this.id && this.player) { this.player.cueVideoById(yt); this.id = yt; for (let i = 0; i < 160 && !(Math.abs(this.player.getDuration() - long) < 3 || this.player.getPlayerState() === 5); i++) { await wait(25); mine() } }
     if (this.id !== yt) {
-      this.player?.destroy(); this.player = this.id = null; this.fail = 0; const at = document.createElement('div'); this.box.replaceChildren(at)
-      const p = await Promise.race([new Promise(ok => { const p = new YT.Player(at, { width: '100%', height: '100%', videoId: yt, playerVars: { playsinline: 1, rel: 0, fs: 0, disablekb: 1, origin: location.origin }, events: { onReady: () => ok(p), onError: e => { this.fail = e.data } } }) }), wait(15000)]); mine(); if (!p) throw new Error('YouTube tidak menjawab'); this.player = p; this.id = yt
+      this.player?.destroy(); this.player = this.id = null; const at = document.createElement('div'); this.box.replaceChildren(at)
+      const p = await Promise.race([new Promise(ok => { const p = new YT.Player(at, { width: '100%', height: '100%', videoId: yt, playerVars: { playsinline: 1, rel: 0, fs: 0, disablekb: 1, origin: location.origin }, events: { onReady: () => ok(p), onError: e => { this.fail = e.data }, onAutoplayBlocked: () => { this.blocked = true } } }) }), wait(15000)]); mine(); if (!p) throw new Error('YouTube tidak menjawab'); this.player = p; this.id = yt
     }
     const p = this.player; this.setVolume(this.volume); if (p.getCurrentTime() > .5) p.seekTo(0, true); p.playVideo(); const since = performance.now(); let asked = false
     for (;;) {
       await wait(25); mine(); if (this.fail) { this.id = null; throw new Error(`YouTube ${this.fail}`) }
       const t = p.getCurrentTime(), past = performance.now() - since; if (p.getPlayerState() === 1 && t > .03 && t < 30 && Math.abs(p.getDuration() - long) < 3) break
-      if (past > 3500 && !asked) { asked = true; this.ask(true) } if (past > 60000) throw new Error('Videonya tidak mulai')
+      if ((this.blocked || past > 3500) && !asked) { asked = true; this.box.toggleAttribute('data-ask', true); this.ask(true) } if (past > 120000) throw new Error('Videonya tidak mulai')
     }
     p.pauseVideo(); p.seekTo(0, true); for (let i = 0; i < 60 && !(p.getPlayerState() === 2 && p.getCurrentTime() < .05); i++) await wait(25)
-    mine(); if (asked) this.ask(false); document.activeElement?.blur?.(); window.focus()
+    mine(); this.box.removeAttribute('data-ask'); if (asked) this.ask(false); document.activeElement?.blur?.(); window.focus()
   }
   // Detik lagu `from` seharusnya terdengar pada waktu performance.now() = at. Videonya disuruh mulai lebih awal sebesar jedanya.
   play(from, at) {
@@ -33,7 +36,7 @@ export class Tube {
     if (begin >= 0) { this.start = begin + this.lag; this.player.seekTo(this.start, true); go() } else { this.start = 0; this.told = 0; this.soon = setTimeout(go, (this.shift - this.lean) * 1000 - this.lag * 1000 - performance.now()) }
   }
   stop() { clearTimeout(this.soon); clearInterval(this.fade); this.on = false; this.player?.pauseVideo?.() }
-  close() { this.turn++; this.stop(); this.box.hidden = true }
+  close() { this.turn++; this.stop(); if (this.box.hasAttribute?.('data-ask')) { this.box.removeAttribute('data-ask'); this.ask(false) } this.box.hidden = true }
   setVolume(v) { this.volume = v; this.player?.setVolume?.(Math.round(90 * v * v)) }
   duck(long) { clearTimeout(this.up); const v = this.volume; this.player.setVolume(Math.round(25 * v * v)); this.up = setTimeout(() => this.setVolume(this.volume), long * 1000) }
   out(long) { let k = 1; clearInterval(this.fade); clearTimeout(this.up); this.fade = setInterval(() => { k -= .08; if (k <= 0) { clearInterval(this.fade); this.player.pauseVideo(); return } this.player.setVolume(Math.round(90 * this.volume ** 2 * k)) }, long * 80) }

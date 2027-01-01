@@ -19,7 +19,7 @@ let frozen = -9e9 // kapan layar terakhir membeku
 const pose = new Pose(), clock = new Clock(); let snap = false, base = null, scene = 'pintu', asked = null, ws, rtc, chan, seen = -1e9, set = 0, stage = 'cari', mix = 0, ages = [], gaps = [], total = 0
 let code = await (await fetch('kode.json')).json(); const far = code.online ? await import('./jauh.js') : null; if (far) code = far.code() // versi online: tanpa server permainan
 const online = !!far, guest = !!code.tamu, touch = matchMedia('(pointer:coarse)').matches; for (const [k, v] of Object.entries({ tamu: guest, online, sentuh: touch })) body.toggleAttribute(`data-${k}`, v)
-if (touch) { $('tikus').firstElementChild.textContent = 'Play with your finger'; document.querySelector('#row h2 .aku').textContent = 'Cut the song'; $('tips').querySelector('.menu.m').innerHTML = '<b>Tap</b> to pick'; $('tips').querySelector('.song.m').innerHTML = '<b>Swipe</b> through each block' }
+if (touch) { $('tikus').querySelector('.aku').textContent = 'Play with your finger'; document.querySelector('#row h2 .aku').textContent = 'Cut the song'; $('tips').querySelector('.menu.m').innerHTML = '<b>Tap</b> to pick'; $('tips').querySelector('.song.m').innerHTML = '<b>Swipe</b> through each block' }
 const qr = ({ rows }, n = rows.length) => `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges"><path fill="#03082b" d="${rows.map((r, y) => [...r].map((c, x) => c === '1' ? `M${x} ${y}h1v1h-1z` : '').join('')).join('')}"/></svg>`
 if (!guest) $('qr').innerHTML = qr(code)
 
@@ -96,7 +96,7 @@ function tellPhone() { const menu = body.hasAttribute('data-menu') && ready; sen
 
 // Semua bunyi ada di suara.js. Browser menahan suara sampai ada klik, kecuali dibuka lewat "Main Tebas.cmd".
 const sound = new Sfx(); sound.volume = prefs.volume; sound.loud = prefs.loud; let ac, waiting = null
-if (online) sound.tube = new Tube($('video'), on => hint(on ? 'The song plays from YouTube. If the video waits, press play on it.' : '', on ? 'jalan' : '', 0), () => later(0, () => { if (scene !== 'main') return; toMenu(); hint('YouTube stopped sending this song. Check the connection and try again, or use Add songs with your own file.', 'gagal', 12000) }))
+if (online) sound.tube = new Tube($('video'), on => hint(on ? `${touch ? 'Tap' : 'Click'} the video to start the song.` : '', on ? 'besar' : '', 0), () => later(0, () => { if (scene !== 'main') return; toMenu(); hint('YouTube stopped sending this song. Check the connection and try again, or use Add songs with your own file.', 'gagal', 12000) }))
 async function wake() {
   sound.wake(); if (sound.ctx.state !== 'running') await sound.ctx.resume(); if (sound.ctx.state !== 'running') return
   if (!ac) { ac = sound.ctx; sound.setVolume(prefs.volume); await sound.list; if (!['main', 'muat'].includes(scene)) sound.under() }
@@ -473,4 +473,4 @@ window.kata = (i, text) => { songs[i].words = parseLrc(text) }
 window.lompat = at => { game.score.notes.forEach(n => { if (n.t < at + .5) n.done ??= 'uji' }); world.clearRolls(); game.next = game.score.notes.findIndex(n => !n.done); if (game.next < 0) game.next = game.score.notes.length; sound.play(at) }
 // Dunia lain disiapkan selama menunggu HP. Di menu hanya saat pemain diam, supaya pedangnya tidak tersendat.
 world.busy = () => scene === 'menu' && inside && performance.now() - moved < 2500
-booted = true; for (const m of early) heard(m, performance.now()); frame(); world.prepare(Object.keys(PLACES).filter(id => [...songs, ...wanted()].some(s => s.place === id))).then(() => { window.siap = true })
+booted = true; body.toggleAttribute('data-siap', true); $('tikus').classList.remove('dini'); if (window.dini) $('tikus').onclick(); for (const m of early) heard(m, performance.now()); frame(); world.prepare(Object.keys(PLACES).filter(id => [...songs, ...wanted()].some(s => s.place === id))).then(() => { window.siap = true })

@@ -10,27 +10,27 @@ body{display:flex;flex-direction:column;justify-content:space-between;padding:ma
 #edge{position:fixed;left:0;right:0;top:0;height:9px;background:#d8ff2e;transform:scaleX(var(--on,0));transition:transform .4s cubic-bezier(.16,.9,.3,1)}
 h1{font-size:clamp(54px,19vw,120px);line-height:.88;font-weight:900;font-stretch:62%;letter-spacing:-.02em;text-transform:uppercase;margin-top:5vh}
 p{color:#c9f4ff;max-width:22em;margin-top:18px}
-button,#move{display:block;text-decoration:none;font:900 clamp(34px,11vw,64px)/1 Archivo,sans-serif;font-stretch:62%;text-transform:uppercase;width:100%;border:0;padding:.62em .5em;background:#d8ff2e;color:#03082b;clip-path:polygon(0 0,93% 0,100% 50%,93% 100%,0 100%);text-align:left}
+button,#move,#jari{display:block;text-decoration:none;font:900 clamp(34px,11vw,64px)/1 Archivo,sans-serif;font-stretch:62%;text-transform:uppercase;width:100%;border:0;padding:.62em .5em;background:#d8ff2e;color:#03082b;clip-path:polygon(0 0,93% 0,100% 50%,93% 100%,0 100%);text-align:left}
 #pause{position:fixed;right:0;top:9px;width:auto;padding:.7em 1em .7em 1.5em;font-size:30px;background:#1238ff;color:#fff;clip-path:polygon(16% 0,100% 0,100% 100%,0 100%)}
 /* Menu: seluruh layar jadi tombol OK, supaya bisa ditekan tanpa melihat. */
 #ok{position:fixed;inset:0;clip-path:none;background:#1238ff;color:#fff;padding:max(40px,env(safe-area-inset-top)) 26px 200px;display:flex;flex-direction:column;justify-content:space-between;touch-action:none}
 #ok b{font-size:clamp(64px,22vw,150px);line-height:.84;color:#d8ff2e;letter-spacing:-.02em}#ok span{font:900 clamp(40px,12.5vw,78px)/.92 Archivo,sans-serif;font-stretch:62%;overflow-wrap:anywhere}#ok small{display:block;font:650 18px/1.35 Archivo,sans-serif;text-transform:none;color:#c9f4ff;margin-top:14px}
 #ok:active{background:#d8ff2e;color:#03082b}#ok:active b,#ok:active small{color:#03082b}
 #row{position:fixed;left:0;right:0;bottom:0;display:flex;gap:2px;height:calc(112px + env(safe-area-inset-bottom))}#row button{flex:1;font-size:clamp(26px,7.6vw,44px);clip-path:none;background:#03082b;color:#fff;text-align:center;padding:0 0 env(safe-area-inset-bottom)}#row button:active{background:#d8ff2e;color:#03082b}
-#keys{display:grid;gap:14px}#move{font-size:clamp(30px,9.4vw,56px)}#copy{background:#1238ff;color:#fff;font-size:clamp(26px,7.4vw,44px)}
-#move:focus-visible,button:focus-visible{outline:4px solid #fff;outline-offset:-10px}
+#keys{display:grid;gap:14px}#move{font-size:clamp(30px,9.4vw,56px)}#jari{font-size:clamp(26px,7.4vw,44px)}#go:not([hidden])+#jari{background:#1238ff;color:#fff}#jari[hidden]{display:none}#copy{background:#1238ff;color:#fff;font-size:clamp(26px,7.4vw,44px)}
+#move:focus-visible,#jari:focus-visible,button:focus-visible{outline:4px solid #fff;outline-offset:-10px}
 [hidden]{display:none!important}
 body.hit{background:#1238ff;transition:none}body.salah{background:#ff3d8b;transition:none}
 #tidak{background:#1238ff;color:#fff}body.rasa h1{animation:rasa .11s linear infinite}body.rasa.diam h1{animation:none}@keyframes rasa{0%{transform:translate(-5px,2px)}50%{transform:translate(5px,-3px)}100%{transform:translate(-3px,4px)}}@media (prefers-reduced-motion:reduce){body.rasa h1{animation:none}}
 </style></head><body><div id="edge"></div><button id="pause" hidden>Pause</button><button id="ok" hidden><span id="item"></span><span><b>OK</b><small id="how"></small></span></button><div id="row" hidden><button id="back">Back</button><button id="line">Straighten</button></div>
 <main aria-live="polite"><h1 id="big">Your phone is the grip</h1><p id="small">The blade grows out of the top edge. Hold tight, and keep people and lamps out of reach.</p></main>
-<div id="keys"><button id="go">Start</button><a id="move" hidden></a><button id="copy" hidden>Copy link</button><button id="ya" hidden>Yes</button><button id="tidak" hidden>No</button></div>
+<div id="keys"><button id="go">Start</button><a id="jari" href="/" hidden>Play on this phone</a><a id="move" hidden></a><button id="copy" hidden>Copy link</button><button id="ya" hidden>Yes</button><button id="tidak" hidden>No</button></div>
 <script type="module">
 import { fromEvent, heading, toScreen, angle } from './gerak.js'
 const $ = id => document.getElementById(id), say = (a, b) => { if ($('big').textContent !== a) $('big').textContent = a; if ($('small').textContent !== b) $('small').textContent = b }
 let q = null, yaw = 0, set = 0, going = false, seen = 0, speed = 0, last = null, ws = null, rtc = null, chan = null, busy = false, gone = false
 // Versi online: ada kunci di alamatnya. Tidak ada server permainan; HP tersambung langsung ke layar.
-const room = /^[\w-]{8,24}$/.exec(new URLSearchParams(location.search).get('k') ?? '')?.[0], far = room ? await import('./pos.js') : null, post = far && new far.Post(); let tried = 0, heard = 0
+const room = /^[\w-]{8,24}$/.exec(new URLSearchParams(location.search).get('k') ?? '')?.[0], far = room ? await import('./pos.js') : null, post = far && new far.Post(); let tried = 0, heard = 0, met = false; document.getElementById('jari').hidden = !far // versi online: tanpa laptop pun bisa main di HP ini
 const direct = () => chan?.readyState === 'open', open = () => direct() || ws?.readyState === 1
 
 // Satu data = waktu HP, arah, dan berapa kali sudah disamakan. Paket yang hilang tidak dikirim ulang: yang baru segera menyusul.
@@ -89,7 +89,7 @@ async function straight() {
   busy = true; rtc?.close(); const pc = rtc = new RTCPeerConnection(far?.ICE), c = pc.createDataChannel('pedang', { ordered: false, maxRetransmits: 0 })
   c.binaryType = 'arraybuffer'; c.onmessage = e => onData(e.data); c.onopen = () => { chan = c; tried = 0; heard = performance.now() }; c.onclose = () => { if (chan === c) chan = null }
   try {
-    if (far) { if (await far.knock(post, `p:${room}`, pc, { stop: () => document.hidden })) for (let i = 0; i < 30 && !direct(); i++) await far.wait(200); if (!direct()) tried++; return }
+    if (far) { met = !!await far.knock(post, `p:${room}`, pc, { stop: () => document.hidden }); if (met) for (let i = 0; i < 30 && !direct(); i++) await far.wait(200); if (!direct()) tried++; return }
     await pc.setLocalDescription(await pc.createOffer())
     await Promise.race([new Promise(r => { pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r() }), new Promise(r => setTimeout(r, 1000))])
     const res = await fetch('janji', { method: 'POST', body: pc.localDescription.sdp })
@@ -100,7 +100,8 @@ function show() {
   document.body.style.setProperty('--on', going && set && open() ? 1 : 0)
   if (!going) return
   if (gone) return say('Another phone took over', 'Scan the code on the laptop again to use this one.')
-  if (!open()) return tried > 1 ? say('Cannot reach it', 'Put the phone and the computer on the same Wi-Fi, and turn off VPN. Still nothing? Open the game on this phone and play with a finger.') : say('Looking for the laptop', 'Keep the game open there, and stay on the same Wi-Fi.')
+  const lost = !open() && tried > 0; $('jari').hidden = !(far && lost)
+  if (!open()) return lost && !met ? say('No laptop there', 'Open the game on the laptop and scan its code again. No laptop? Play right here with your finger.') : lost ? say('Cannot reach it', 'This link needs the phone and the laptop on the same Wi-Fi, without VPN. Playing from somewhere else? Use this phone on its own.') : say('Looking for the laptop', 'Keep the game open there, and stay on the same Wi-Fi.')
   if (performance.now() - seen > 1500) return blocked()
   if (stuck) { stuck = false; $('move').hidden = $('copy').hidden = true }
   if (!set && !asking && !answer()) return ask()

@@ -129,3 +129,8 @@ body[data-scene=hasil] #papan{left:auto;right:3vw;top:5vh}
 @media (max-height:480px){#ruang{top:16vh}#kodeteman{display:none}#papan{--h:38px;top:30vh}}
 /* Video lagunya. Pemutar YouTube harus terlihat, tidak ditutupi, dan paling kecil 200 x 200. Saat main kursornya milik pedang; saat jeda videonya berhenti dan tempatnya dipakai menu. */
 #video{position:fixed;z-index:15;right:2.4vw;top:calc(4.6vh + clamp(40px,5vw,96px));width:clamp(200px,26vw,356px);height:200px;background:var(--ink)}#video[hidden]{display:none}#video iframe{display:block;width:100%;height:100%;border:0}[data-scene=main] #video{pointer-events:none}[data-scene=jeda] #video{visibility:hidden}
+/* Browser HP baru boleh membunyikan video sesudah videonya disentuh. Selama menunggu, videonya besar di tengah dan perintahnya di atasnya. */
+#video[data-ask]{right:auto;left:50%;top:54%;translate:-50% -50%;width:min(92vw,720px);height:max(200px,min(51.75vw,405px,62vh));outline:6px solid var(--lime)}
+body:has(#video[data-ask]) #say{visibility:hidden}#masuk.besar{left:50%;right:auto;top:9vh;translate:-50% 0;width:max-content;max-width:92vw;text-align:center;font-size:clamp(26px,3.4vw,50px);font-weight:900;font-stretch:72%;line-height:1}@media (max-height:480px){#masuk.besar{top:2vh;font-size:22px}#video[data-ask]{top:58%}}
+/* Belum selesai dimuat: garis berjalan di tombolnya. Sudah ditekan duluan: tulisannya berubah, jadi jelas tekanannya diterima. */
+#tikus{position:relative}#tikus .muat{display:none}#tikus.dini span{display:none!important}#tikus.dini .muat{display:inline!important}body:not([data-siap]) #tikus::after{content:"";position:absolute;left:0;bottom:0;height:6px;width:34%;background:#1238ff;animation:jalan 1.5s cubic-bezier(.6,0,.3,1) infinite alternate}
