@@ -135,3 +135,4 @@ Gambar kamera diproses di perangkat, tidak direkam, tidak dikirim. Model pelacak
 - 2027-01-01: HP tersambung lewat tautan yang disalin; kode QR tinggal pilihan.
 - 2027-01-01: main bareng lewat tautan di Wi-Fi yang sama. Server hanya mengantar pesan dan memberi waktu mulai; skor dihitung di layar masing-masing. Lagu dan lirik milik pemain tidak dikirim ke teman, jadi musiknya terdengar dari laptop tuan rumah.
 - 2027-01-01: lirik empat lagu ditempel oleh pengguna; waktunya dicari dengan pengenal suara yang berjalan di laptop sendiri. Berkasnya tidak masuk repo.
+- 2027-01-01: README ditulis ulang dalam bahasa Inggris dengan gambar, karena repo ini dipakai pengguna untuk melamar kerja jarak jauh. Halaman memberi pesan jelas kalau `node_modules` terhapus, dan `Main Tebas.cmd` memasangnya lagi sendiri.

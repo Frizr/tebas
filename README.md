@@ -1,108 +1,114 @@
 # Tebas
 
-Game ritme browser. HP jadi pedang, layar laptop jadi panggungnya. Tanpa HP bisa pakai mouse, dan teman bisa ikut lewat tautan. Balok terbang di atas jalur cahaya dan sampai di garis tepat pada ketukan; tebas searah tandanya. Setiap lagu punya dunianya sendiri. Keputusan dan riwayatnya ada di `docs/KONSEP.md`.
+A rhythm game that runs in the browser. Your phone is the sword and your laptop is the stage: blocks fly in on the beat, and you swing your real hand to cut them in the direction they point. No phone nearby? Play with the mouse. Want company? Send a link and everyone on the same Wi-Fi cuts the same song.
 
-Versi webcam sekarang proyek terpisah. Sebagian kodenya masih ada di `src/` karena menu, kertas, lirik, dan pemutar lagunya dipakai bersama.
+*Tebas* is Indonesian for "slash".
 
-## Main
+![Cutting a block in the cloud temple](docs/images/temple.jpg)
 
-Klik dua kali `Main Tebas.cmd`. Jendela gamenya terbuka layar penuh dan musiknya langsung bunyi tanpa klik. Di laptop berkartu grafis dua, jendela ini memakai yang kencang; browser biasa sering memakai yang lambat. Butuh Chrome atau Edge; tutup jendelanya dengan Alt+F4. Pertama kali saja: `npm install`.
+| Neon harbour tunnel | Desert of amplifiers | Ice lake and aurora |
+|---|---|---|
+| ![Neon tunnel](docs/images/tunnel.jpg) | ![Amplifier desert](docs/images/desert.jpg) | ![Ice lake](docs/images/ice.jpg) |
 
-Tanpa jendela khusus: `npm start`, lalu buka http://127.0.0.1:4196 di browser mana pun. Di sana musiknya perlu satu klik.
+Built with JavaScript, Three.js, WebGL shaders, Web Audio, WebRTC and WebSockets. Node.js serves it. There is no game engine and no UI framework.
 
-1. Klik **Copy phone link**, kirim ke HP (misalnya lewat WhatsApp ke diri sendiri), lalu buka di sana. Atau scan kode QR. HP dan laptop di Wi-Fi yang sama.
-2. HP memperingatkan soal alamatnya, karena sertifikatnya dibuat laptop ini sendiri. Pilih Advanced, lalu Proceed. Di iPhone: Show Details, lalu visit this website.
-   Pakai Chrome di Android atau Safari di iPhone. Brave di Android menutup sensor gerak tanpa bertanya.
-3. Ketuk **Start**, arahkan ujung atas HP ke layar, ketuk sekali. Pertama kali, HP bergetar dan bertanya **Feel this?** Kalau tidak terasa, pilih **No** dan ikuti daftarnya.
-4. Menu: naik turunkan HP untuk pindah pilihan. **Ketuk layar HP** atau ayun ke samping untuk OK. Tombol **Back**, atau tunjuk lantai sebentar, untuk kembali. **Straighten** meluruskan pedang.
-5. Lagu pertama didahului latihan enam langkah. Ulangi dari **How to play**.
-6. Jeda: tunjuk lantai sebentar, atau tombol **Pause** di HP. Mouse dan keyboard tetap bisa, tapi tidak perlu.
+## What is interesting inside
 
-### Pakai mouse
+**A phone as a motion controller, with no app.** The phone opens a web page and sends its orientation to the laptop over a WebRTC data channel, with a WebSocket relay as a fallback. The laptop estimates the offset between the two clocks and predicts the rotation forward by the age of the data, so the blade follows the hand. Blade sweeps are checked between frames, so a fast swing cannot pass through a block.
 
-Klik **Play with the mouse**. Pedangnya mengikuti kursor; ayunkan kursor menembus balok searah tandanya, tanpa menekan tombol. Spasi untuk jeda, Esc untuk kembali. Begitu HP tersambung, pedangnya pindah ke HP.
+**Timing comes from the audio clock.** Blocks are drawn from the moment the song is *heard*, including speaker delay, not from a frame counter. A swing that is certain to hit gets its sound scheduled in advance, so the cut lands on the beat.
 
-### Main bareng
+**Block maps come from the song itself.** Drop an audio file on the window. Python tools find the tempo, drum hits, drops and key, then write the blocks, the light show and a matching world. If a drummer plays behind the grid, the blocks follow the drummer.
 
-1. Menu **With friends**, lalu **Copy link**. Kirim ke teman di Wi-Fi yang sama. Sampai tujuh teman.
-2. Teman membukanya di browser apa saja, mengisi nama, dan main dengan mouse atau jari.
-3. Tuan rumah memilih lagu. Semua memuat dulu, lalu mulai di saat yang sama. Urutan skor terlihat selama lagu. Siapa pun yang menjeda, semuanya berhenti.
+**Multiplayer through a shared link.** A small room server relays messages and hands out one start time. Each player measures the offset to the server clock, loads the song, and starts at the same moment. In tests with two windows on one laptop, both songs stayed within 6 ms of each other. Scores are live, and a pause stops everyone.
 
-Lagu milik sendiri tidak dikirim ke teman: layarnya bisu dan musiknya terdengar dari laptop tuan rumah. Lagu bebas ikut berbunyi di kedua sisi. Saat main bareng tidak ada yang kalah di tengah lagu. Tautannya mati setelah **Close room** atau server dihentikan.
+**It adapts to weak graphics chips.** Five resolution levels are allocated up front, so the game can switch between them mid-song without a freeze. On integrated graphics the sky is painted once per frame and reused for the water reflection. On an AMD integrated GPU at 1920x1000 this more than doubled the frame rate of the heaviest scenes.
 
-## Aturan
+**Every song has its own place.** Eleven worlds, each with its own sky shader, buildings, floor, colours and drop effect. All shapes, shaders and sound effects are made in code. Lyrics stand inside the 3D world and appear word by word.
 
-- Tanda di balok melebar di sisi masuk dan meruncing ke arah tebasan. Kuning mendatar, pink tegak, oranye miring.
-- Arah salah tepat di ketukan bernilai kecil dan memutus combo. Ayunan ancang-ancang sebelum balok sampai tidak dihitung.
-- Balok besar di drop boleh ditebas dari arah mana saja, dan seluruh panggungnya ikut meledak.
-- **Tenaga** ada di garis bawah layar. Kena mengisi, salah arah dan meleset menguras. Habis berarti kalah: lagunya melambat sampai berhenti dan layarnya retak. Deretan tiga balok yang meleset dihitung ringan, bukan tiga kali. Mau latihan tanpa kalah: **Settings > Losing**.
-- **Easy**: sekitar satu balok per detik, semua arah dihitung. **Normal**: arah dihitung. **Hard**: lebih rapat.
+![Main menu](docs/images/menu.jpg)
 
-## Getar
+## Run it
 
-HP bergetar pendek di setiap ayunan, panjang saat kena, dua kali saat arahnya salah, dan putus-putus saat meleset. Laptop mengirim aba-aba sesaat sebelum pedangnya sampai, supaya motornya sudah berputar saat balok terbelah. Browser tidak bisa mengatur keras getaran, hanya lamanya.
-
-**Settings > Vibration** berisi kekuatan, uji getar, dan **Rumble**: dentuman rendah lewat pengeras suara HP yang terasa di telapak tangan. Browser yang tidak punya fitur getar (Safari di iPhone) memakai Rumble saja.
-
-Tidak terasa juga? Mode senyap, Do Not Disturb, hemat baterai, dan setelan getar sentuh atau media di HP bisa memblokirnya diam-diam.
-
-## Lagu dan lirik
-
-| Lagu | Berkas di `lagu/` | Dunia | Ketukan per menit |
-|---|---|---|---|
-| ...Baby One More Time, Britney Spears | `one-more-time.mp3` | Lorong loker sesudah bel pulang | 93 |
-| Hong Kong, The Weeknd | `hong-kong.mp3` | Terowongan bawah laut ke pelabuhan malam | 138 |
-| Hey Jude, The Beatles | `hey-jude.mp3` | Aula beludru, lilin, dan penonton yang mengangkat lampu | 74, bergeser |
-| Do I Wanna Know?, Arctic Monkeys | `do-i-wanna-know.mp3` | Gurun malam, tumpukan ampli, kabel telepon jadi senar | 85 |
-| In Love With Myself | `in-love.mp3` | Laut bulan | 111, bergeser |
-| Watson | `watson.mp3` | Kota hujan | 135, bergeser |
-| Flying Temple | `flying-temple.mp3` | Kuil di atas awan senja | 128 |
-| Black Diamond | `black-diamond.mp3` | Danau es dan aurora | 143 |
-| Ascend | `ascend.mp3` | Orbit di atas kota malam | 130 |
-| Vessel of Eternity | `vessel.mp3` | Kawah gunung berapi | 150 |
-| Lost Utopia | `lost-utopia.mp3` | Gerhana di laut mati | 127 |
-
-**Menambah lagu: seret berkasnya ke jendela game.** Bisa mp3, m4a, flac, wav, atau ogg, 30 detik sampai 15 menit. Kira-kira setengah menit kemudian lagunya muncul di **Songs**, lengkap dengan balok, lampu, dan drop. Empat lagu pertama di tabel dikenali dari nama berkasnya (misalnya `hey jude.mp3`) dan langsung masuk ke dunianya; lagu lain mendapat dunia yang cocok dengan tangga nada, tempo, dan kepadatannya. Ini butuh Python dengan numpy, dan ffmpeg.
-
-Peta otomatis salah tempo atau drop? Tambahkan namanya di `tools/lagu.json` (`bpm`, `drop`), lalu jalankan `python tools/peta_lagu.py <nama>`.
-
-Lima lagu terakhir ada di **Songs > Free tracks**; lisensinya CC0. Yang lain berhak cipta dan hanya untuk demo pribadi; jangan diunggah. Berkasnya tidak ada di repo ini: pakai salinan sendiri. Lagunya hanya dilayani ke laptop ini, tidak ke HP atau teman, diabaikan git, dan tidak ikut hasil build. Tanpa lirik, panggungnya memakai seruan pendek buatan sendiri; itu bukan lirik lagunya.
-
-Menambah lirik: menu **Lyrics**, pilih lagunya, lalu tempel katanya atau jatuhkan berkas `.lrc`. Kalau belum ada waktunya, lagunya diputar sekali dan HP diketuk tiap satu baris mulai. Hasilnya tersimpan di `lagu/` dengan nama lagunya dan akhiran `.lrc`, dan yang lama disisihkan menjadi `.lrc.lama`. Format yang dibaca: waktu per baris (`[00:12.30]kata kata`), per kata (`<00:12.30>`), dan `[offset:]`.
-
-Punya teks lirik tapi belum ada waktunya? `tools/lirik_waktu.py` mendengarkan lagunya di laptop sendiri (butuh `faster-whisper` dan modelnya), lalu `tools/lirik_pas.py` mencocokkannya dengan teks di `lagu/<nama>.txt` dan menulis `.lrc` berwaktu per kata.
-
-Bunyi terasa lebih awal atau lambat, misalnya memakai speaker Bluetooth? Geser di **Settings > Sync**.
-
-## Sambungan dan privasi
-
-Halaman HP hanya terbuka dengan kunci acak di tautan atau kode QR-nya, yang tetap sama sampai `hp/.kunci` dihapus. Data gerak langsung dari HP ke laptop dan tidak disimpan. Butuh `openssl` (ikut Git for Windows). Kalau alamat Wi-Fi salah tebak: `HP_IP=192.168.x.x npm start`. Hanya satu tab laptop dan satu HP yang tersambung; yang terbaru menang.
-
-## Tes
-
-`npm test` untuk hitungannya. Dengan server menyala, satu per satu:
+You need Node.js 22 or newer, and Chrome, Edge or Brave. Phone play also needs `openssl`, which comes with Git for Windows.
 
 ```
-node tests/hp-alur.mjs <folder gambar> [tanpa-langsung]
-node tests/hp-kendali.mjs <folder gambar>
-node tests/hp-izin.mjs <folder gambar>
-node tests/hp-suara.mjs
-node tests/hp-tempat.mjs <folder gambar> [id dunia ...]
-node tests/hp-kalah.mjs <folder gambar>
-node tests/hp-bunyi.mjs
-node tests/hp-berat.mjs [folder versi pembanding]
-node tests/hp-masuk.mjs <folder gambar>
-node tests/hp-tikus.mjs <folder gambar> [bareng]
-node tests/hp-lagu.mjs <folder gambar> [0-6] [easy|normal|hard] [penuh]
+npm install
+npm start
 ```
 
-`tests/hp-robot.mjs` adalah HP tiruannya. Komputer yang sedang sibuk membuat robotnya telat; jangan jalankan bersama pekerjaan berat lain.
+Open http://127.0.0.1:4196. On Windows you can double-click `Main Tebas.cmd` instead: it installs what is missing and opens the game full screen on the faster graphics card.
 
-## Sumber luar
+**With a phone**
+
+1. Click **Copy phone link** and send it to your phone, or scan the code. Both devices must be on the same Wi-Fi.
+2. The phone warns about the address, because your laptop made the certificate itself. Choose Advanced, then Proceed. On iPhone: Show Details, then visit this website.
+3. Tap **Start**, point the top edge of the phone at the screen, and tap once.
+
+Use Chrome on Android or Safari on iPhone. Brave on Android blocks motion sensors.
+
+**With the mouse**
+
+Click **Play with the mouse**. The blade follows the cursor; swing it through each block. Space pauses, Esc goes back.
+
+**With friends**
+
+Open **With friends**, copy the link and send it to up to seven people on the same Wi-Fi. They join from any browser and play with a mouse or a finger. The host picks the song.
+
+## Rules
+
+- The mark on a block points the way to cut. Yellow is sideways, pink is up or down, orange is slanted.
+- Cuts are scored by timing. A wrong direction scores little and breaks the combo.
+- The big block on the drop can be cut from any side.
+- Mistakes drain your energy. When it is empty, the song winds down and the screen cracks. You can turn this off in **Settings**.
+- Three levels: Easy, Normal and Hard.
+
+## Songs
+
+Five free tracks are included. To add your own, drag an audio file onto the window (mp3, m4a, flac, wav or ogg, 30 seconds to 15 minutes). This needs Python with NumPy, plus ffmpeg, and takes about half a minute.
+
+Some maps in `hp/peta/` belong to commercial songs. Those recordings and their lyrics are **not** in this repository, and the server never sends them to other players: in multiplayer, guests hear the music from the host's laptop.
+
+Lyrics can be pasted or dropped in as `.lrc` files from the **Lyrics** menu. `tools/lirik_waktu.py` and `tools/lirik_pas.py` can time a plain text file to the singing with a speech model that runs on your own computer.
+
+## Privacy
+
+- Motion data goes from the phone to the laptop and is never stored.
+- The phone page and the friends page each need a random key from their link. The friends page stays closed until you open a room.
+- The game makes no requests to outside servers.
+
+## Code map
+
+| Path | What it does |
+|---|---|
+| `hp/server.mjs`, `hp/ruang.js` | Local server with separate doors for laptop, phone and friends; the multiplayer room |
+| `hp/layar.js`, `hp/bareng.js` | Game flow, menus, input, live ranking |
+| `hp/gerak.js`, `hp/nilai.js` | Motion prediction and clock sync; scoring and block patterns |
+| `hp/dunia.js`, `hp/panggung.js`, `hp/tempat.js`, `hp/cahaya.js` | The 3D world, scenery, sky shaders, and bloom |
+| `hp/potong.js`, `hp/kata.js`, `hp/suara.js` | Mesh cutting, 3D lyrics, synthesised sound |
+| `hp/hp.html` | The page on the phone |
+| `tools/` | Song analysis and lyric timing, in Python |
+| `src/` | Shared parts, plus an earlier webcam version |
+
+File names, code comments and the [design log](docs/KONSEP.md) are in Indonesian.
+
+## Tests
+
+`npm test` runs the unit tests. With the server running, browser robots play the real game from start to finish:
+
+```
+node tests/hp-alur.mjs <image folder>             # phone: connect, menus, lesson, reconnect
+node tests/hp-lagu.mjs <image folder> 7 normal    # phone: pick a song, play it, check score and timing
+node tests/hp-tikus.mjs <image folder>            # mouse, alone
+node tests/hp-tikus.mjs <image folder> bareng     # two players through the shared link
+node tests/hp-suara.mjs                           # loudness and timing of the cut sounds
+```
+
+Run them one at a time. Some need the commercial songs that are not included.
+
+## Credits
 
 - Flying Temple, Ascend, Vessel of Eternity, Lost Utopia: Tricks & Traps, [Free Rhythm Game Music Pack 1](https://opengameart.org/content/free-rhythm-game-music-pack-1) (CC0).
 - Black Diamond: Joth, [OpenGameArt](https://opengameart.org/content/black-diamond) (CC0).
-- MediaPipe Hand Landmarker dari Google (Apache 2.0), modelnya di `model/`.
-- three.js (MIT).
-- Fon Bungee, Oleo Script Swash Caps, dan Archivo (OFL).
-- Tangan uji di `tests/tangan/` dirender dari `@webxr-input-profiles/assets` (MIT).
+- Hand model in `model/`, used by the earlier webcam version: Google MediaPipe Hand Landmarker (Apache 2.0).
+- Typefaces from [Fontsource](https://fontsource.org).

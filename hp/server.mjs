@@ -73,6 +73,8 @@ const code = (link, more) => { const q = qrcode(0, 'M'); q.addData(link); q.make
 const json = (res, body) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(body)) }
 // Berkas game yang sama untuk pemain dan temannya: kode, peta balok, huruf. Tanpa lagu dan lirik.
 function common(path, res) {
+  // Pustakanya terhapus saat server menyala: halaman setengah jadi lebih membingungkan daripada pesan yang jelas.
+  if (path === '/' && !existsSync(join(mods, 'three/build/three.module.js'))) { res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8' }); res.end('<!doctype html><title>Tebas</title><body style="margin:12vh 8vw;background:#03082b;color:#fff;font:700 28px system-ui">Some game files are missing.<p style="font-weight:400">Close the black Tebas window, then open Main Tebas.cmd again. It puts them back by itself.'); return true }
   const three = /^\/three\/((?:build|examples\/jsm)\/[\w./-]+\.js)$/.exec(path)
   const f = files[path] ? join(here, files[path]) : /^\/peta\/[\w-]+\.json$/.test(path) ? join(here, path) : path === '/font.woff2' ? font : path.startsWith('/src/') && shared.includes(path.slice(5)) ? join(here, '../src', path.slice(5)) : three && !path.includes('..') ? join(mods, 'three', three[1]) : null
   if (!f || !existsSync(f)) return false; send(res, f); return true
