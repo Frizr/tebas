@@ -14,6 +14,8 @@ const meta = `<meta name="description" content="${about}"><meta property="og:tit
 put('index.html', readFileSync(join(root, 'hp/layar.html'), 'utf8').replace('<title>Tebas</title>', `<title>Tebas</title>${meta}`)); copy(join(root, 'hp/layar.css'), 'layar.css'); copy(join(root, 'docs/images/temple.jpg'), 'gambar.jpg')
 const font = join(mods, '@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2'); copy(font, 'font.woff2')
 copy(join(root, 'hp/hp.html'), 'hp.html')
-const free = SONGS.filter(s => s.bebas); for (const s of free) { copy(join(root, 'lagu', s.file), `lagu/${s.file}`); put(`lagu/${s.file.replace('.mp3', '.lrc')}`, '\n'); copy(join(root, 'hp/peta', s.file.replace('.mp3', '.json')), `peta/${s.file.replace('.mp3', '.json')}`) }
+const free = SONGS.filter(s => s.bebas); for (const s of free) { copy(join(root, 'lagu', s.file), `lagu/${s.file}`); }
+// Peta balok semua lagu ikut, supaya pemain bisa memasukkan berkasnya sendiri. Petanya hanya waktu dan arah balok, bukan lagunya.
+for (const s of SONGS) { const f = s.file.replace('.mp3', '.json'); copy(join(root, 'hp/peta', f), `peta/${f}`) }
 put('lagu/daftar.json', JSON.stringify(free.map(s => s.file))); put('lagu/tambahan.json', '[]'); put('kode.json', '{"online":true}')
 console.log(`online/: ${done.size} modul, ${free.length} lagu bebas`)

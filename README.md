@@ -55,6 +55,12 @@ Click **Play with the mouse**. The blade follows the cursor; swing it through ea
 
 Open **With friends**, copy the link and send it to up to seven people on the same Wi-Fi. They join from any browser and play with a mouse or a finger. The host picks the song.
 
+## Online version
+
+`node tools/online.mjs` builds a static site into `online/`, and `vercel.json` deploys it as is. There is no game server: the phone and friends connect straight to the host's browser over WebRTC, and `api/pos.js` is only a mailbox for the introduction. If a network blocks direct connections, multiplayer messages go through that mailbox instead. On a phone you can also play with a finger.
+
+Only the five free tracks are deployed. **Add songs** loads your own files into your browser's storage, where they stay. `node tests/online.mjs <image folder>` tests all of this.
+
 ## Rules
 
 - The mark on a block points the way to cut. Yellow is sideways, pink is up or down, orange is slanted.
@@ -75,7 +81,7 @@ Lyrics can be pasted or dropped in as `.lrc` files from the **Lyrics** menu. `to
 
 - Motion data goes from the phone to the laptop and is never stored.
 - The phone page and the friends page each need a random key from their link. The friends page stays closed until you open a room.
-- The game makes no requests to outside servers.
+- The local version makes no requests to outside servers. The online version asks public STUN servers (Google, Cloudflare) for its network address so that two devices can connect.
 
 ## Code map
 

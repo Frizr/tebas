@@ -2,6 +2,7 @@
 // Line meniru WebSocket, jadi layar.js tidak perlu tahu bedanya.
 import qrcode from '/qrcode.mjs'
 import { Hall, LEADIN } from './ruang.js'
+export { length, names, read, save } from './simpan.js'
 import { ICE, Post, gather, key, knock, wait } from './pos.js'
 const keep = (name, make) => { try { return sessionStorage[name] ??= make() } catch { return make() } }, drop = name => { try { delete sessionStorage[name] } catch {} }
 const card = link => { const q = qrcode(0, 'M'); q.addData(link); q.make(); const n = q.getModuleCount(); return { link, rows: Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) => +q.isDark(y, x)).join('')) } }

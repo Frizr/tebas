@@ -7,9 +7,10 @@ export const SONGS = [
 export class Sound {
   constructor(songs = SONGS) {
     this.volume = .6; this.song = 0; this.available = []; this.level = 0; this.fast = 0; this.slow = 0
-    this.audio = new Audio(); this.audio.loop = true; this.audio.preload = 'auto'
+    this.own = {}; this.audio = new Audio(); this.audio.loop = true; this.audio.preload = 'auto'
     this.list = fetch('/lagu/daftar.json').then(r => r.json()).then(list => { this.available = songs.filter(s => list.includes(s.file)); if (this.available[0]) this.audio.src = `/lagu/${this.available[0].file}` }).catch(() => {})
   }
+  where(file) { return this.own[file] ?? `/lagu/${file}` } // lagu yang disimpan di browser punya alamat sendiri
   // Harus dipanggil dari ketukan tombol; browser menahan suara sebelum itu.
   wake() {
     if (this.ctx) return this.ctx.resume()
@@ -46,14 +47,14 @@ export class Sound {
   }
   pick(i) {
     if (i === this.song) { this.audio.paused ? this.audio.play().catch(() => {}) : this.audio.pause(); return }
-    this.song = i; this.audio.src = `/lagu/${this.available[i].file}`; this.audio.play().catch(() => {})
+    this.song = i; this.audio.src = this.where(this.available[i].file); this.audio.play().catch(() => {})
   }
   stop() { clearTimeout(this.wait); this.endPlay(); this.audio.pause(); this.audio.currentTime = 0 }
 
   /* Lagu permainan: memakai AudioBuffer, karena jamnya tepat sampai milidetik. */
   async ready(file) {
     if (this.track?.file === file) return this.track
-    const data = await fetch(`/lagu/${file}`).then(r => { if (!r.ok) throw new Error('Lagu tidak ditemukan'); return r.arrayBuffer() })
+    const data = await fetch(this.where(file)).then(r => { if (!r.ok) throw new Error('Lagu tidak ditemukan'); return r.arrayBuffer() })
     return this.track = { file, buffer: await this.ctx.decodeAudioData(data) }
   }
   // Mulai dari detik `from`. Nilai negatif berarti hitungan masuk sebelum lagu.

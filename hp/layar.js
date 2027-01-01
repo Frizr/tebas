@@ -7,7 +7,7 @@ import { Clock, Pose, slerp, turn } from './gerak.js'
 import { LEAD, LEVELS, Lights, Score, Tempo, along, chart, multiplier } from './nilai.js'
 import { drawSword } from './pedang.js'
 import { parseLrc } from '/src/lyric.js'
-import { PLACES, SONGS } from './tempat.js'
+import { PLACES, SONGS, label } from './tempat.js'
 import { CUTS, Stage } from '/src/stage.js'
 
 const $ = id => document.getElementById(id), body = document.body, still = matchMedia('(prefers-reduced-motion:reduce)').matches
@@ -83,7 +83,7 @@ $('salin').onclick = async () => { const done = await copy(code.link); hint(done
 async function together(m) {
   if (stage !== 'main' || !inside) return
   if (ac?.state !== 'running') { waiting = () => together(m); room.begin(m); game = null; show('muat'); sheet.go('main', 760); return }
-  let i = songs.findIndex(s => s.file === m.song.file); if (i < 0) { const one = { ...m.song, sunyi: !m.song.bebas }; sound.available.push(one); if (!await add(one)) return; i = songs.findIndex(s => s.file === m.song.file) }
+  let i = songs.findIndex(s => s.file === m.song.file); if (i < 0) { const one = { ...m.song, sunyi: !m.song.bebas }; if (online && one.sunyi) hint(`You play ${one.name} without music. Use Add songs in the menu to hear it.`, '', 9000); sound.available.push(one); if (!await add(one)) return; i = songs.findIndex(s => s.file === m.song.file) }
   room.begin(m); if (await load(i, m.level) && room.match?.n === m.n) room.send({ type: 'r:siap', n: m.n })
 }
 // Waktu server menentukan kapan detik lagu `from` TERDENGAR, jadi jeda pengeras suara tiap laptop ikut dihitung.
@@ -114,7 +114,8 @@ const later = (ms, run) => cues.push([performance.now() + ms, run]), feel = kind
 const sheet = new Stage(); sheet.calm = calm
 await sound.list
 const RANK = s => { const k = SONGS.findIndex(a => a.file === s.file); return k < 0 ? 4.5 : k }
-async function add(s) { const r = await fetch(`/peta/${s.file.replace('.mp3', '.json')}`); if (!r.ok) return null; const map = await r.json(), one = { ...s, map, tempo: new Tempo(map), lights: new Lights(map), words: parseLrc(await (await fetch(`/lagu/${s.file.replace('.mp3', '.lrc')}`)).text()) }; songs = songs.filter(a => a.file !== s.file); songs.push(one); songs.sort((a, b) => RANK(a) - RANK(b)); return one }
+async function add(s) { const r = await fetch(`/peta/${s.file.replace('.mp3', '.json')}`); if (!r.ok) return null; const map = await r.json(), one = { ...s, map, tempo: new Tempo(map), lights: new Lights(map), words: parseLrc(online ? await far.read(s.file.replace('.mp3', '.lrc')) ?? '' : await (await fetch(`/lagu/${s.file.replace('.mp3', '.lrc')}`)).text()) }; songs = songs.filter(a => a.file !== s.file); songs.push(one); songs.sort((a, b) => RANK(a) - RANK(b)); return one }
+if (online) for (const file of await far.names()) { const s = SONGS.find(s => s.file === file), blob = s && await far.read(file); if (blob) { sound.own[file] = URL.createObjectURL(blob); sound.available.push(s) } }
 for (const s of await (await fetch('/lagu/tambahan.json')).json()) if (!sound.available.some(a => a.file === s.file)) sound.available.push(s)
 for (const s of [...sound.available]) if (PLACES[s.place]) await add(s)
 const wanted = () => SONGS.filter(s => s.cari && !songs.some(a => a.file === s.file)) // lagu pilihan pemain yang berkasnya belum ada
@@ -123,12 +124,13 @@ Object.assign(CUTS, { lagu: [.235, .5, -80, 3.1, .74], ruang: [.235, .5, -80, 3.
 const next = (list, v) => list[(list.indexOf(v) + 1) % list.length], bestOf = (s, level) => saved.record?.[`${s.file} ${level}`] ?? 0
 const BUZZ = { 0: 'Off', .6: 'Normal', 1: 'Strong' }
 const shelf = free => songs.flatMap((s, i) => !!s.bebas === free ? [{ i, name: s.name, note: `${PLACES[s.place].name}. ${s.from}, ${Math.round(s.map.bpm)} beats a minute, ${Math.floor(s.map.end / 60)}:${String(Math.floor(s.map.end % 60)).padStart(2, '0')}.${s.words.length ? ' With lyrics.' : ''}`, set: () => { picked = i }, go: 'level' }] : [])
-const home = () => songs[picked]?.bebas && !online ? 'bebas' : 'lagu'
+const mixed = () => songs.some(s => sound.own[s.file]) // versi online: pemain sudah memasukkan lagunya sendiri
+const home = () => songs[picked]?.bebas && (!online || mixed()) ? 'bebas' : 'lagu'
 const PAGES = {
   utama: () => guest ? ({ title: 'Tebas', items: [
     { name: 'Ready', note: 'The host picks the song. It starts by itself.' },
     { name: 'How to play', note: 'Six short steps with your own sword.', run: () => lessons(toMenu) },
-    { name: 'Settings', note: 'Sound and effects.', go: 'atur' }] }) : ({ title: 'Tebas', items: [
+    { name: 'Settings', note: 'Sound and effects.', go: 'atur' }, ...(online ? [{ name: 'Add songs', note: 'Your own mp3 files. They stay in this browser.', flip: () => $('berkas').click() }] : [])] }) : ({ title: 'Tebas', items: [
     { name: 'Play', note: songs.length ? 'Pick a song, then a level.' : 'No songs yet. Put mp3 files in the lagu folder.', go: songs.length ? 'lagu' : null },
     { name: 'With friends', note: room.crowd ? `${room.list.length} players in your room.` : 'Send a link. Everyone cuts the same song.', go: 'ruang' },
     { name: 'How to play', note: 'Six short steps with your own sword.', run: () => lessons(toMenu) },
@@ -143,7 +145,7 @@ const PAGES = {
     ...songs.filter(s => !s.bebas).map(s => ({ s, name: s.name, value: s.words.length ? 'Added' : 'Empty', note: s.words.length ? `${s.words.length} lines. Open to change them.` : 'Paste the words or drop an .lrc file. Needs the laptop keyboard once.', open: async () => writer.show(s, await (await fetch(`/lagu/${s.file.replace('.mp3', '.lrc')}`)).text()) })),
     { name: 'Show', value: prefs.words ? 'On' : 'Off', note: 'Big words while you play. Songs without lyrics get short shouts made for this game.', flip: () => { prefs.words = !prefs.words } },
     { name: 'Back', note: 'To the main menu.', go: 'utama', back: true }] }),
-  lagu: () => online ? ({ title: 'Songs', items: [...shelf(true), { name: 'Back', note: 'To the main menu.', go: 'utama', back: true }] }) : ({ title: 'Songs', items: [
+  lagu: () => online ? ({ title: 'Songs', items: [...shelf(!mixed()), ...(mixed() ? [{ name: 'Free tracks', note: 'Five songs their makers gave away for anyone to use.', go: 'bebas' }] : []), { name: 'Add songs', note: `Pick your own mp3 of ${SONGS.filter(s => s.long && !sound.own[s.file]).map(s => s.name.replace(/^\.+/, '')).join(', ') || 'any song here, to replace it'}. It stays in this browser.`, flip: () => $('berkas').click() }, { name: 'Back', note: 'To the main menu.', go: 'utama', back: true }] }) : ({ title: 'Songs', items: [
     ...shelf(false), ...wanted().map(s => ({ place: s.place, name: s.name, value: 'Add file', note: `${PLACES[s.place].name} is ready. Drag your ${s.from} file onto this window and the blocks build themselves.`, flip: () => { if (navigator.userActivation?.isActive) $('berkas').click(); hint(`Add ${s.name}: on the laptop, drag your song file onto this window.`) } })),
     ...(songs.some(s => s.bebas) ? [{ name: 'Free tracks', note: 'Five songs their makers gave away for anyone to use.', go: 'bebas' }] : []),
     { name: 'Back', note: 'To the main menu.', go: 'utama', back: true }] }),
@@ -193,7 +195,7 @@ function preview(item) { const s = songs[item.i], place = s?.place ?? item.place
 const AUDIO = /\.(mp3|m4a|aac|flac|wav|ogg|opus|webm|mp4)$/i; let taking = false, hide = 0
 function hint(text, kind = '', long = 7000) { const box = $('masuk'); clearTimeout(hide); box.textContent = text; box.className = kind; box.hidden = !text; if (long) hide = setTimeout(() => hint('', '', 0), long) }
 async function bring(file) {
-  if (online) return hint('Your own songs work in the version you run yourself: github.com/Frizr/tebas', '', 9000)
+  if (online) return own([file])
   if (taking || scene === 'main' || scene === 'muat') return; taking = true; hint(`Listening to ${file.name.slice(0, 60)}. Building the blocks takes about half a minute.`, 'jalan', 0)
   try {
     const r = await fetch(`/lagu/baru?nama=${encodeURIComponent(file.name)}`, { method: 'PUT', body: file }), one = await r.json().catch(() => ({})); if (!r.ok) throw new Error(one.why ?? 'That did not work. Try another file.')
@@ -201,7 +203,20 @@ async function bring(file) {
     hint(`${one.name} is in. It lives in ${PLACES[one.place].name}.`); const i = songs.findIndex(s => s.file === one.file); if (scene === 'menu' && inside) { picked = i; openMenu('lagu', { at: i }) } else picked = 0
   } catch (e) { hint(e.message, 'gagal', 9000) } finally { taking = false }
 }
-$('berkas').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) bring(f) }
+// Versi online: petanya sudah ada, jadi cukup mencocokkan berkasnya. Lagu dan liriknya boleh dimasukkan sekaligus.
+async function own(files) {
+  if (taking || scene === 'main' || scene === 'muat') return; taking = true; const good = new Set(), why = []; hint('Reading your songs.', 'jalan', 0)
+  try {
+    for (const f of [...files].sort((a, b) => /\.lrc$/i.test(b.name) - /\.lrc$/i.test(a.name))) {
+      const s = label(f.name).known ?? SONGS.find(s => s.long && s.file.replace('.mp3', '') === f.name.replace(/\.[a-z0-9]+$/i, '').toLowerCase()), name = f.name.slice(0, 40); if (!s) { why.push(`No blocks for ${name} yet.`); continue }
+      if (/\.lrc$/i.test(f.name)) { if (f.size > 60000) continue; const text = await f.text(); if (!parseLrc(text).length) { why.push(`No timed lines in ${name}.`); continue } await far.save(s.file.replace('.mp3', '.lrc'), text); if (sound.own[s.file]) await add(s); good.add(s); continue }
+      if (!AUDIO.test(f.name) || f.size > 60e6) { why.push(`Cannot use ${name}.`); continue } const long = await far.length(f); if (!(Math.abs(long - s.long) < 1.5)) { why.push(Number.isFinite(long) ? `${s.name}: this recording has another length, so the blocks would miss the beat.` : `Cannot read ${name}.`); continue }
+      await far.save(s.file, f); if (sound.own[s.file]) URL.revokeObjectURL(sound.own[s.file]); sound.own[s.file] = URL.createObjectURL(f); sound.track = null; sound.available = sound.available.filter(a => a.file !== s.file || !a.sunyi); if (!sound.available.some(a => a.file === s.file)) sound.available.push(s); if (await add(s)) good.add(s)
+    }
+    const list = [...good].map(s => s.name.replace(/^\.+/, '')).join(', '); hint([list && `Added: ${list}.`, ...why].filter(Boolean).join(' ') || 'Nothing to add.', list ? '' : 'gagal', 9000); const i = songs.findIndex(s => good.has(SONGS.find(a => a.file === s.file)) && sound.own[s.file]); if (i >= 0 && scene === 'menu' && inside) { picked = i; openMenu('lagu', { at: i }) }
+  } catch { hint('This browser would not keep the song. Private windows and full storage do that.', 'gagal', 9000) } finally { taking = false }
+}
+$('berkas').multiple = online; $('berkas').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) online ? own(f) : bring(f[0]) }
 function choose() {
   const item = current[focus]; if (!item || !ready || !body.hasAttribute('data-menu')) return
   if (item.flip) { item.flip(); save(); sound.strike(1.4); feel('cut'); current = PAGES[page]().items; sheet.relabel(current); sheet.shard(true); body.classList.toggle('calm', calm()); $('about').textContent = current[focus].note; return }
@@ -355,8 +370,8 @@ function press(key) {
 addEventListener('dragover', e => { e.preventDefault(); body.classList.toggle('seret', scene !== 'main' && [...e.dataTransfer.items].some(i => /^(audio|video)/.test(i.type))) })
 addEventListener('dragleave', e => { if (!e.relatedTarget) body.classList.remove('seret') })
 addEventListener('drop', async e => {
-  e.preventDefault(); body.classList.remove('seret'); const f = e.dataTransfer.files[0]; if (f && AUDIO.test(f.name)) return bring(f)
-  if (online || !f || f.size > 60000 || !/\.(lrc|txt)$/i.test(f.name) || scene === 'main' || !songs.length) return
+  e.preventDefault(); body.classList.remove('seret'); const f = e.dataTransfer.files[0]; if (online) return f && own(e.dataTransfer.files); if (f && AUDIO.test(f.name)) return bring(f)
+  if (!f || f.size > 60000 || !/\.(lrc|txt)$/i.test(f.name) || scene === 'main' || !songs.length) return
   const flat = s => s.toLowerCase().replace(/[^a-z0-9]/g, ''), s = writer.open ? writer.song : songs.find(s => flat(f.name).includes(flat(s.file.replace('.mp3', '')))) ?? current[focus]?.s ?? songs[0]; ready = false; writer.show(s, await f.text())
 })
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.audio.pause() } else if (scene !== 'main' && ac) sound.under() })
