@@ -116,7 +116,7 @@ body:not([data-state=tutup]) #open{visibility:hidden}
 .claw{position:absolute;height:118%;bottom:-26%;z-index:0}.c0{left:-13%}.c1{right:-13%;}
 
 /* Tutorial */
-#coach h3{position:absolute;left:50%;top:7vh;translate:-50% 0;font-size:clamp(44px,8.2vw,150px);line-height:.84;font-weight:900;font-stretch:62%;letter-spacing:-.02em;text-transform:uppercase;white-space:nowrap;-webkit-text-stroke:.05em var(--ink);paint-order:stroke fill}
+#coach h2{position:absolute;left:50%;top:7vh;translate:-50% 0;font-size:clamp(44px,8.2vw,150px);line-height:.84;font-weight:900;font-stretch:62%;letter-spacing:-.02em;text-transform:uppercase;white-space:nowrap;-webkit-text-stroke:.05em var(--ink);paint-order:stroke fill}
 #lessontext{position:absolute;left:50%;top:calc(8.5vh + clamp(44px,8.2vw,150px));translate:-50% 0;padding:.25em .8em .3em;font-size:clamp(19px,1.9vw,32px);line-height:1.2;font-weight:720;white-space:nowrap;background:var(--ink);clip-path:polygon(1% 0,100% 5%,99% 100%,0 94%)}
 #ghost{position:absolute;left:-1vw;top:8vh;height:64vh}
 #pips{position:absolute;right:4vw;top:50vh;display:grid;gap:1.4vh;list-style:none}
