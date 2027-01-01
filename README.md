@@ -4,6 +4,8 @@ A rhythm game that runs in the browser. Your phone is the sword and your laptop 
 
 *Tebas* is Indonesian for "slash".
 
+**Play it now: [tebas-five.vercel.app](https://tebas-five.vercel.app)**
+
 ![Cutting a block in the cloud temple](docs/images/temple.jpg)
 
 | Neon harbour tunnel | Desert of amplifiers | Ice lake and aurora |
@@ -59,7 +61,7 @@ Open **With friends**, copy the link and send it to up to seven people on the sa
 
 `node tools/online.mjs` builds a static site into `online/`, and `vercel.json` deploys it as is. There is no game server: the phone and friends connect straight to the host's browser over WebRTC, and `api/pos.js` is only a mailbox for the introduction. If a network blocks direct connections, multiplayer messages go through that mailbox instead. On a phone you can also play with a finger.
 
-Only the five free tracks are deployed. **Add songs** loads your own files into your browser's storage, where they stay. `node tests/online.mjs <image folder>` tests all of this.
+Only the five free tracks are deployed. **Add songs** loads your own files into your browser's storage, where they stay. With the local server running, http://127.0.0.1:4196/kirim does it in one click. `node tests/online.mjs <image folder>` tests all of this.
 
 ## Rules
 

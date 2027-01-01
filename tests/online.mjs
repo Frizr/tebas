@@ -7,7 +7,7 @@ import { extname, join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { robot } from './robot.mjs'
 const [, , out = 'hp-gambar', part = 'semua', given] = process.argv, root = join(import.meta.dirname, '..'), ok = m => console.log('LOLOS', m), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], outside = []; let swaps = 0; mkdirSync(out, { recursive: true })
-const rules = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8')).headers[0].headers, TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.lrc': 'text/plain' }
+const rules = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8')).headers[0].headers, TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.png': 'image/png', '.lrc': 'text/plain' }
 let site = given?.replace(/\/$/, '')
 if (!site) {
   const { POST } = await import('../api/pos.js'), s = createServer(async (req, res) => {
@@ -20,7 +20,7 @@ const b = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--i
 const page = async (name, opt = {}, init) => { const p = await (await b.newContext({ viewport: { width: 1280, height: 720 }, ...opt })).newPage(); if (init) await p.addInitScript(init); await p.addInitScript(() => { if (location.protocol === 'about:') return; const s = JSON.parse(localStorage.tebasHp ?? '{}'); localStorage.tebasHp = JSON.stringify({ ...s, taught: true }) }); p.on('pageerror', e => bad.push(`${name}: ${e.message}`)); p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/autoplay|AudioContext was not allowed|vibrate/i.test(m.text())) bad.push(`${name}: ${m.text()}`) }); p.on('request', r => { if (r.url().endsWith('/api/pos')) swaps++; if (!r.url().startsWith(site) && !/^(data|blob):/.test(r.url())) outside.push(r.url()) }); return p }
 const S = p => p.evaluate(() => uji()), until = (p, f, a, timeout = 25000) => p.waitForFunction(f, a, { timeout }), shot = (p, n) => p.screenshot({ path: `${out}/${n}.png` }), load = async (p, url = `${site}/`) => { await p.goto(url); await until(p, () => window.uji && uji().q, null, 60000) }
 const pick = async (p, name) => { await until(p, n => uji().open && uji().items.includes(n), name); const e = p.locator('#items button', { hasText: name }).first(); await e.click() }
-const PHONE = { viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, runs = { milik, hp, teman, titip: () => teman(true), sentuh }
+const PHONE = { viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, runs = { kirim, milik, hp, teman, titip: () => teman(true), sentuh }
 // HP jadi pedang, tersambung langsung tanpa server permainan.
 async function hp() {
   const pc = await page('layar'); await load(pc); await wait(500); await shot(pc, 'o1-pintu'); const link = (await S(pc)).link; assert.match(link, /\/hp\?k=[\w-]{12}$/); const ph = await page('hp', PHONE); await ph.goto(link); await until(ph, () => window.hp); const t = Date.now()
@@ -39,6 +39,12 @@ async function teman(relay = false) {
   await fr.keyboard.press('Escape'); await until(pc, () => uji().scene === 'jeda' && uji().open); await pick(pc, 'Resume'); await Promise.all([pc, fr].map(p => until(p, () => uji().scene === 'main'))); await wait(1200); const g2 = await gap(); console.log('selisih sesudah jeda', g2, 'ms'); assert.ok(Math.abs(g2) < most); ok('jeda dan lanjut bersama')
   await pc.keyboard.press('Escape'); await pick(pc, 'Menu'); await until(fr, () => uji().scene === 'menu'); if (!relay) { await pc.reload(); await until(pc, () => window.uji && uji().q, null, 30000); await until(pc, () => uji().room.list.length > 1, null, 45000); ok('tuan rumah memuat ulang: ruang tetap, teman kembali sendiri'); await pc.click('#tikus') }
   await pick(pc, 'With friends'); await pick(pc, 'Close room'); await until(fr, () => /closed the room/.test(document.querySelector('#masuk').textContent), null, 20000); ok('ruang ditutup: teman diberi tahu'); await pc.close(); await fr.close()
+}
+// Sekali klik dari laptop: halaman /kirim mengisi lagunya ke tab versi online. Butuh server laptop menyala.
+async function kirim() {
+  if (!await fetch('http://127.0.0.1:4196/kirim').then(r => r.ok).catch(() => false)) return console.log('LEWAT server laptop tidak menyala')
+  const c = await b.newContext({ viewport: { width: 1280, height: 720 } }), p = await c.newPage(), up = []; c.on('request', r => { if (r.method() !== 'GET' && !r.url().endsWith('/api/pos')) up.push(r.url()) }); await p.goto(`http://127.0.0.1:4196/kirim${given ? '' : `?ke=${site}`}`); const [t] = await Promise.all([c.waitForEvent('page'), p.click('#go')])
+  await p.waitForFunction(() => /^Done/.test(document.querySelector('#say').textContent), null, { timeout: 60000 }); await shot(p, 'o16-kirim'); await t.bringToFront(); await t.reload(); await until(t, () => window.uji && uji().q, null, 60000); await t.click('#tikus'); await pick(t, 'Play'); await until(t, () => uji().page === 'lagu' && uji().open); await wait(600); const items = (await S(t)).items; console.log(items.join(', ')); for (const n of ['...Baby One More Time', 'Hong Kong', 'Hey Jude', 'Do I Wanna Know?']) assert.ok(items.includes(n), n); await shot(t, 'o17-terisi'); assert.deepEqual(up, []); ok('sekali klik: lagu dari laptop ada di versi online, tidak ada yang diunggah'); await c.close()
 }
 // Lagu milik pemain: masuk ke browser, tidak ke jaringan. Butuh berkasnya di folder lagu/ laptop ini.
 async function milik() {

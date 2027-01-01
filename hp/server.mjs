@@ -36,7 +36,7 @@ function certificate() {
 
 // Kunci tetap sama setelah server dijalankan ulang, supaya tautan di HP tidak mati. Hapus hp/.kunci untuk menggantinya.
 function keep() { const f = join(here, '.kunci/token.txt'); if (!existsSync(f)) { mkdirSync(join(here, '.kunci'), { recursive: true }); writeFileSync(f, randomBytes(9).toString('base64url')) } return readFileSync(f, 'utf8').trim() }
-const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.woff2': 'font/woff2', '.css': 'text/css', '.json': 'application/json', '.mp3': 'audio/mpeg', '.lrc': 'text/plain; charset=utf-8' }
+const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.woff2': 'font/woff2', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.mp3': 'audio/mpeg', '.lrc': 'text/plain; charset=utf-8' }
 const send = (res, file) => { res.writeHead(200, { 'Content-Type': TYPE[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' }); res.end(readFileSync(file)) }
 const no = (res, code = 404) => { res.writeHead(code); res.end() }
 const font = join(mods, '@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2')
@@ -48,7 +48,7 @@ const tell = (to, msg) => to?.readyState === 1 && to.send(JSON.stringify(msg))
 
 // Pintu laptop. Host diperiksa supaya situs lain tidak bisa menyamar lewat DNS.
 const mine = req => [`127.0.0.1:${LOCAL}`, `localhost:${LOCAL}`].includes(req.headers.host)
-const files = { '/': 'layar.html', '/layar.js': 'layar.js', '/layar.css': 'layar.css', '/dunia.js': 'dunia.js', '/cahaya.js': 'cahaya.js', '/panggung.js': 'panggung.js', '/tempat.js': 'tempat.js', '/kata.js': 'kata.js', '/suara.js': 'suara.js', '/lirik.js': 'lirik.js', '/pedang.js': 'pedang.js', '/gerak.js': 'gerak.js', '/bareng.js': 'bareng.js', '/potong.js': 'potong.js', '/nilai.js': 'nilai.js' }
+const files = { '/': 'layar.html', '/logo.svg': 'logo.svg', '/logo.png': 'logo.png', '/layar.js': 'layar.js', '/layar.css': 'layar.css', '/dunia.js': 'dunia.js', '/cahaya.js': 'cahaya.js', '/panggung.js': 'panggung.js', '/tempat.js': 'tempat.js', '/kata.js': 'kata.js', '/suara.js': 'suara.js', '/lirik.js': 'lirik.js', '/pedang.js': 'pedang.js', '/gerak.js': 'gerak.js', '/bareng.js': 'bareng.js', '/potong.js': 'potong.js', '/nilai.js': 'nilai.js' }
 const shared = ['audio.js', 'lyric.js', 'paper.js', 'pose.js', 'stage.js'] // dipakai bersama game utama
 const songs = join(here, '../lagu'), extra = join(songs, 'tambahan.json')
 const added = () => { try { return JSON.parse(readFileSync(extra, 'utf8')) } catch { return [] } }
@@ -94,6 +94,7 @@ const local = createServer((req, res) => {
   if (path === '/lagu/tambahan.json') { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify(added())) }
   if (/^\/lagu\/[\w-]+\.(mp3|lrc)$/.test(path)) { const f = join(songs, path.slice(6)); if (existsSync(f)) return send(res, f); if (path.endsWith('.lrc')) { res.setHeader('Content-Type', TYPE['.lrc']); return res.end() } return no(res) }
   if (path === '/kode.json') return json(res, code(link))
+  if (path === '/kirim') return send(res, join(here, 'kirim.html'))
   no(res)
 })
 const localWs = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: 65536 })
@@ -114,6 +115,7 @@ const wifi = createSecure(certificate(), (req, res) => {
   if (path === '' && req.method === 'GET') { tell(screen, { type: 'buka' }); return send(res, join(here, 'hp.html')) }
   if (path === 'gerak.js') return send(res, join(here, 'gerak.js'))
   if (path === 'font.woff2') return send(res, font)
+  if (path === 'logo.svg' || path === 'logo.png') return send(res, join(here, path))
   if (path !== 'janji' || req.method !== 'POST') return no(res)
   // Jalur langsung HP ke browser laptop (WebRTC): HP mengirim tawaran, jawabannya dari halaman laptop.
   let body = ''; req.on('data', d => { body += d; if (body.length > 20000) req.destroy() })

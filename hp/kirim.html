@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Tebas: my songs</title><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="logo.svg">
+<style>@font-face{font-family:Archivo;src:url(font.woff2);font-weight:100 900;font-stretch:62% 125%}body{margin:0;min-height:100vh;box-sizing:border-box;padding:12vh 8vw;background:#03082b;color:#fff;font:600 22px/1.4 Archivo,sans-serif}h1{margin:0;font-size:clamp(44px,8vw,110px);line-height:.9;font-weight:900;font-stretch:62%;text-transform:uppercase}p{max-width:34em;color:#c9f4ff}button{border:0;padding:.6em 1.6em .6em .8em;background:#d8ff2e;color:#03082b;font:900 34px/1 Archivo,sans-serif;font-stretch:70%;cursor:pointer;clip-path:polygon(0 0,94% 0,100% 50%,94% 100%,0 100%)}button:hover,button:focus-visible{background:#fff}button:disabled{opacity:.5}</style></head>
+<body><h1>My songs, online</h1><p id="say" role="status">Puts the songs and lyrics from this laptop into the online game, in this browser only. Nothing is uploaded.</p><button id="go">Fill it</button>
+<script type="module">
+// Mengisi versi online dengan lagu dari laptop ini. Berkasnya berpindah antar-tab di browser yang sama, tidak lewat internet.
+import { SONGS } from './tempat.js'
+const asked = new URLSearchParams(location.search).get('ke'), site = /^http:\/\/127\.0\.0\.1:\d+$/.test(asked ?? '') ? asked : 'https://tebas-five.vercel.app', say = t => { document.getElementById('say').textContent = t }, go = document.getElementById('go'); let tab, files
+go.onclick = () => { tab = open(`${site}/`, 'tebas-kirim'); if (!tab) return say('The browser blocked the new tab. Allow pop-ups for this page and try again.'); go.disabled = true; say('Filling the online game.') }
+const load = async () => (await Promise.all(SONGS.filter(s => s.long).flatMap(s => [s.file, s.file.replace('.mp3', '.lrc')]).map(async name => { const r = await fetch(`/lagu/${name}`); if (!r.ok) return null; const b = await r.blob(); return b.size ? new File([b], name, { type: name.endsWith('.mp3') ? 'audio/mpeg' : 'text/plain' }) : null }))).filter(Boolean)
+addEventListener('message', async e => {
+  if (e.origin !== site || e.source !== tab) return
+  if (e.data === 'siap') { files ??= load(); const list = await files; if (!list.length) return say('No songs found on this laptop.'); tab.postMessage({ tebas: list }, site) }
+  else if (e.data === 'selesai') { go.disabled = false; say('Done. The songs stay in this browser, so you never have to do this again here.') }
+})
+</script></body></html>

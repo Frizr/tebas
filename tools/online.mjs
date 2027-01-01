@@ -13,7 +13,7 @@ const site = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.
 const meta = `<meta name="description" content="${about}"><meta property="og:title" content="Tebas"><meta property="og:description" content="${about}"><meta property="og:type" content="website">${site ? `<meta property="og:url" content="${site}/"><meta property="og:image" content="${site}/gambar.jpg"><meta name="twitter:card" content="summary_large_image">` : ''}`
 put('index.html', readFileSync(join(root, 'hp/layar.html'), 'utf8').replace('<title>Tebas</title>', `<title>Tebas</title>${meta}`)); copy(join(root, 'hp/layar.css'), 'layar.css'); copy(join(root, 'docs/images/temple.jpg'), 'gambar.jpg')
 const font = join(mods, '@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2'); copy(font, 'font.woff2')
-copy(join(root, 'hp/hp.html'), 'hp.html')
+copy(join(root, 'hp/hp.html'), 'hp.html'); for (const f of ['logo.svg', 'logo.png']) copy(join(root, 'hp', f), f)
 const free = SONGS.filter(s => s.bebas); for (const s of free) { copy(join(root, 'lagu', s.file), `lagu/${s.file}`); }
 // Peta balok semua lagu ikut, supaya pemain bisa memasukkan berkasnya sendiri. Petanya hanya waktu dan arah balok, bukan lagunya.
 for (const s of SONGS) { const f = s.file.replace('.mp3', '.json'); copy(join(root, 'hp/peta', f), `peta/${f}`) }

@@ -145,7 +145,7 @@ const PAGES = {
     ...songs.filter(s => !s.bebas).map(s => ({ s, name: s.name, value: s.words.length ? 'Added' : 'Empty', note: s.words.length ? `${s.words.length} lines. Open to change them.` : 'Paste the words or drop an .lrc file. Needs the laptop keyboard once.', open: async () => writer.show(s, await (await fetch(`/lagu/${s.file.replace('.mp3', '.lrc')}`)).text()) })),
     { name: 'Show', value: prefs.words ? 'On' : 'Off', note: 'Big words while you play. Songs without lyrics get short shouts made for this game.', flip: () => { prefs.words = !prefs.words } },
     { name: 'Back', note: 'To the main menu.', go: 'utama', back: true }] }),
-  lagu: () => online ? ({ title: 'Songs', items: [...shelf(!mixed()), ...(mixed() ? [{ name: 'Free tracks', note: 'Five songs their makers gave away for anyone to use.', go: 'bebas' }] : []), { name: 'Add songs', note: `Pick your own mp3 of ${SONGS.filter(s => s.long && !sound.own[s.file]).map(s => s.name.replace(/^\.+/, '')).join(', ') || 'any song here, to replace it'}. It stays in this browser.`, flip: () => $('berkas').click() }, { name: 'Back', note: 'To the main menu.', go: 'utama', back: true }] }) : ({ title: 'Songs', items: [
+  lagu: () => online ? ({ title: 'Songs', items: [...shelf(!mixed()), ...(mixed() ? [{ name: 'Free tracks', note: 'Five songs their makers gave away for anyone to use.', go: 'bebas' }] : []), { name: 'Add songs', note: 'Your own mp3 files. They stay in this browser.', flip: () => $('berkas').click() }, { name: 'Back', note: 'To the main menu.', go: 'utama', back: true }] }) : ({ title: 'Songs', items: [
     ...shelf(false), ...wanted().map(s => ({ place: s.place, name: s.name, value: 'Add file', note: `${PLACES[s.place].name} is ready. Drag your ${s.from} file onto this window and the blocks build themselves.`, flip: () => { if (navigator.userActivation?.isActive) $('berkas').click(); hint(`Add ${s.name}: on the laptop, drag your song file onto this window.`) } })),
     ...(songs.some(s => s.bebas) ? [{ name: 'Free tracks', note: 'Five songs their makers gave away for anyone to use.', go: 'bebas' }] : []),
     { name: 'Back', note: 'To the main menu.', go: 'utama', back: true }] }),
@@ -216,6 +216,9 @@ async function own(files) {
     const list = [...good].map(s => s.name.replace(/^\.+/, '')).join(', '); hint([list && `Added: ${list}.`, ...why].filter(Boolean).join(' ') || 'Nothing to add.', list ? '' : 'gagal', 9000); const i = songs.findIndex(s => good.has(SONGS.find(a => a.file === s.file)) && sound.own[s.file]); if (i >= 0 && scene === 'menu' && inside) { picked = i; openMenu('lagu', { at: i }) }
   } catch { hint('This browser would not keep the song. Private windows and full storage do that.', 'gagal', 9000) } finally { taking = false }
 }
+// Halaman /kirim di laptop pemain menyerahkan lagunya langsung ke tab ini.
+const HOME = 'http://127.0.0.1:4196'
+if (online && window.opener) { addEventListener('message', async e => { if (e.origin !== HOME || !Array.isArray(e.data?.tebas)) return; await own(e.data.tebas.filter(f => f instanceof File)); e.source.postMessage('selesai', HOME) }); setTimeout(() => window.opener.postMessage(SONGS.every(s => !s.long || sound.own[s.file]) ? 'selesai' : 'siap', HOME), 300) } // sudah terisi: jangan diisi lagi setiap dimuat ulang
 $('berkas').multiple = online; $('berkas').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) online ? own(f) : bring(f[0]) }
 function choose() {
   const item = current[focus]; if (!item || !ready || !body.hasAttribute('data-menu')) return
