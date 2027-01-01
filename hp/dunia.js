@@ -23,9 +23,9 @@ export class World {
     const context = canvas.getContext('webgl2', { antialias: false, alpha: false, desynchronized: true, powerPreference: 'high-performance' })
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false }); r.toneMapping = THREE.NoToneMapping; r.info.autoReset = false
     // Kartu grafis bawaan prosesor mendapat cara gambar yang lebih ringan. Tingkat awalnya yang terakhir terbukti lancar di laptop ini.
-    const chip = context.getExtension('WEBGL_debug_renderer_info'); this.chip = chip ? context.getParameter(chip.UNMASKED_RENDERER_WEBGL) : ''; this.slow = +/Intel|Radeon\(TM\) Graphics|SwiftShader/i.test(this.chip)
+    const chip = context.getExtension('WEBGL_debug_renderer_info'); this.chip = chip ? context.getParameter(chip.UNMASKED_RENDERER_WEBGL) : ''; this.slow = +/Intel|Radeon\(TM\) Graphics|SwiftShader|Adreno|Mali|PowerVR|Xclipse/i.test(this.chip)
     let kept; try { kept = JSON.parse(localStorage.tebasTingkat ?? '{}')[this.slow] } catch {}
-    this.full = Math.min(devicePixelRatio, this.slow ? 1 : 1.5); this.glow2 = new Glow(r, !!this.slow); this.level = Math.min(LEVEL.length - 1, kept ?? this.slow)
+    this.full = Math.min(devicePixelRatio, this.slow ? Math.max(1, Math.sqrt(1.1e6 / (innerWidth * innerHeight))) : 1.5); this.glow2 = new Glow(r, !!this.slow); this.level = Math.min(LEVEL.length - 1, kept ?? this.slow)
     const s = this.scene = new THREE.Scene(); s.fog = new THREE.Fog('#0b2392', 5, 17)
     const pm = new THREE.PMREMGenerator(r); s.environment = pm.fromScene(new RoomEnvironment(), .04).texture; s.environmentIntensity = .32; pm.dispose()
     this.camera = new THREE.PerspectiveCamera(50, 1, .05, 60)

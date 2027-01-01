@@ -29,6 +29,8 @@ body.hit{background:#1238ff;transition:none}body.salah{background:#ff3d8b;transi
 import { fromEvent, heading, toScreen, angle } from './gerak.js'
 const $ = id => document.getElementById(id), say = (a, b) => { if ($('big').textContent !== a) $('big').textContent = a; if ($('small').textContent !== b) $('small').textContent = b }
 let q = null, yaw = 0, set = 0, going = false, seen = 0, speed = 0, last = null, ws = null, rtc = null, chan = null, busy = false, gone = false
+// Versi online: ada kunci di alamatnya. Tidak ada server permainan; HP tersambung langsung ke layar.
+const room = /^[\w-]{8,24}$/.exec(new URLSearchParams(location.search).get('k') ?? '')?.[0], far = room ? await import('./pos.js') : null, post = far && new far.Post(); let tried = 0, heard = 0
 const direct = () => chan?.readyState === 'open', open = () => direct() || ws?.readyState === 1
 
 // Satu data = waktu HP, arah, dan berapa kali sudah disamakan. Paket yang hilang tidak dikirim ulang: yang baru segera menyusul.
@@ -62,7 +64,8 @@ function onTurn(e) {
 }
 function onData(data) {
   if (typeof data !== 'string') return
-  const m = JSON.parse(data)
+  const m = JSON.parse(data); heard = performance.now()
+  if (m.type === 'ganti') { gone = true; setTimeout(() => rtc?.close(), 100); chan = null; return show() }
   if (m.type === 'ping') send(JSON.stringify({ type: 'pong', t: m.t, hp: performance.now() }))
   else if (m.type === 'hit') { if (asking) return; buzz(m.kind); knock(m.kind); if (m.kind !== 'tick' && m.kind !== 'soon') { const c = ['wrong', 'miss', 'dead'].includes(m.kind) ? 'salah' : 'hit'; document.body.classList.add(c); setTimeout(() => document.body.classList.remove(c), m.kind === 'dead' ? 900 : 90) } }
   else if (m.type === 'rasa') { if (!asking) ask() }
@@ -75,16 +78,18 @@ function paint(m = {}) {
   const how = at === 'ketuk' ? 'Tap when each line starts.' : 'Tilt up or down to move. Tap here or swing sideways.'; if ($('how').textContent !== how) $('how').textContent = how; $('back').textContent = at === 'ketuk' ? 'Undo' : 'Back'; $('back').style.opacity = m.back || at === 'ketuk' ? 1 : .35
 }
 function socket() {
-  if (gone || ws && ws.readyState < 2) return
+  if (far || gone || ws && ws.readyState < 2) return
   ws = new WebSocket(`wss://${location.host}${location.pathname}hp`); ws.binaryType = 'arraybuffer'
   ws.onmessage = e => onData(e.data); ws.onclose = e => { if (e.code === 4000) { gone = true; rtc?.close(); chan = null } }
 }
 // Jalur langsung tanpa lewat server. Kalau tidak bisa, jalur ws di atas tetap dipakai.
 async function straight() {
   if (busy || gone || direct() || !self.RTCPeerConnection) return
-  busy = true; rtc?.close(); const pc = rtc = new RTCPeerConnection(), c = pc.createDataChannel('pedang', { ordered: false, maxRetransmits: 0 })
-  c.binaryType = 'arraybuffer'; c.onmessage = e => onData(e.data); c.onopen = () => { chan = c }; c.onclose = () => { if (chan === c) chan = null }
+  if (far && document.hidden) return
+  busy = true; rtc?.close(); const pc = rtc = new RTCPeerConnection(far?.ICE), c = pc.createDataChannel('pedang', { ordered: false, maxRetransmits: 0 })
+  c.binaryType = 'arraybuffer'; c.onmessage = e => onData(e.data); c.onopen = () => { chan = c; tried = 0; heard = performance.now() }; c.onclose = () => { if (chan === c) chan = null }
   try {
+    if (far) { if (await far.knock(post, `p:${room}`, pc, { stop: () => document.hidden })) for (let i = 0; i < 30 && !direct(); i++) await far.wait(200); if (!direct()) tried++; return }
     await pc.setLocalDescription(await pc.createOffer())
     await Promise.race([new Promise(r => { pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r() }), new Promise(r => setTimeout(r, 1000))])
     const res = await fetch('janji', { method: 'POST', body: pc.localDescription.sdp })
@@ -95,7 +100,7 @@ function show() {
   document.body.style.setProperty('--on', going && set && open() ? 1 : 0)
   if (!going) return
   if (gone) return say('Another phone took over', 'Scan the code on the laptop again to use this one.')
-  if (!open()) return say('Looking for the laptop', 'Keep the game open there, and stay on the same Wi-Fi.')
+  if (!open()) return tried > 1 ? say('Cannot reach it', 'Put the phone and the computer on the same Wi-Fi, and turn off VPN. Still nothing? Open the game on this phone and play with a finger.') : say('Looking for the laptop', 'Keep the game open there, and stay on the same Wi-Fi.')
   if (performance.now() - seen > 1500) return blocked()
   if (stuck) { stuck = false; $('move').hidden = $('copy').hidden = true }
   if (!set && !asking && !answer()) return ask()
@@ -111,7 +116,7 @@ const android = /Android/i.test(navigator.userAgent), name = navigator.brave ? '
 let stuck = false
 function blocked() {
   stuck = true; $('go').hidden = true; $('copy').hidden = false
-  if (android) { $('move').hidden = false; $('move').textContent = 'Open in Chrome'; $('move').href = `intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end` }
+  if (android) { $('move').hidden = false; $('move').textContent = 'Open in Chrome'; $('move').href = `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end` }
   say(`${name} blocks motion`, android ? 'It never asks, so nothing here can turn it on. Chrome works. If the button does nothing, copy the link and paste it there.' : 'Copy the link and open it in Safari. Then tap Start and choose Allow.')
 }
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(location.href); $('copy').textContent = 'Copied' } catch { $('copy').textContent = 'Copy failed'; $('small').textContent = location.href } setTimeout(() => { $('copy').textContent = 'Copy link' }, 2500) }
@@ -135,6 +140,6 @@ $('go').onclick = async () => {
   addEventListener('deviceorientation', onTurn); awake()
   try { await document.documentElement.requestFullscreen?.(); await screen.orientation?.lock?.('portrait') } catch {}
 }
-socket(); straight(); setInterval(() => { socket(); straight(); show(); paint(); if (going) able() }, 1500)
+socket(); straight(); setInterval(() => { if (far && direct() && performance.now() - heard > 5000) { rtc?.close(); chan = null } socket(); straight(); show(); paint(); if (going) able() }, 1500)
 window.hp = () => ({ asking, felt, power, at, thump, direct: direct(), ws: ws?.readyState, set, going, speed, yaw })
 </script></body></html>

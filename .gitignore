@@ -25,3 +25,6 @@ hp-gambar/
 __pycache__/
 # Gerak tangan pemain dari videonya sendiri.
 tests/gerakan-pemain.json
+# Situs online buatan tools/online.mjs, dan sambungan ke Vercel.
+online/
+.vercel/

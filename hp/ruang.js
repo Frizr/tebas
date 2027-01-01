@@ -1,16 +1,15 @@
-// Ruang main bareng, di sisi server. Hanya mengantar pesan kecil antar pemain: nama, skor, mulai, jeda. Tidak ada yang disimpan.
+// Ruang main bareng. Berjalan di server laptop, atau di layar tuan rumah pada versi online. Hanya mengantar pesan kecil antar pemain: nama, skor, mulai, jeda. Tidak ada yang disimpan.
 // Tuan rumah (nomor 0) memilih lagu. Semua memuat lagunya dulu, lalu server memberi satu waktu mulai yang sama.
-import { randomBytes } from 'node:crypto'
 export const MOST = 8, PATIENCE = 15000, LEADIN = 700
 const name = (v, id) => String(v ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 14) || (id ? `Player ${id + 1}` : 'Host')
 const num = v => Number.isFinite(v) ? v : 0
 
 export class Hall {
-  constructor(now = () => performance.now()) { this.now = now; this.key = null; this.players = new Map(); this.match = null; this.n = 0 }
+  constructor(now = () => performance.now()) { this.now = now; this.key = null; this.players = new Map(); this.match = null; this.n = 0; this.lead = () => LEADIN }
   send(ws, m) { if (ws?.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(JSON.stringify(m)) }
   all(m, except) { for (const p of this.players.values()) if (p.id !== except) this.send(p.ws, m) }
   roster() { this.all({ type: 'r:pemain', list: [...this.players.values()].filter(p => p.in).map(p => ({ id: p.id, name: p.name })) }) }
-  open(ws) { this.key ??= randomBytes(6).toString('base64url'); this.host(ws); return this.key }
+  open(ws) { this.key ??= btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(6)))).replace(/\+/g, '-').replace(/\//g, '_'); this.host(ws); return this.key }
   // Halaman tuan rumah dimuat ulang: ruangnya tetap, lagunya berhenti.
   host(ws) { const old = this.players.get(0); if (old?.ws === ws) return; this.players.set(0, { id: 0, name: old?.name ?? 'Host', ws, in: true }); if (old) this.end(); this.roster() }
   join(ws) {
@@ -21,7 +20,7 @@ export class Hall {
   close() { this.end(); this.key = null; for (const p of this.players.values()) if (p.id) p.ws.close(4001, 'ruang ditutup'); this.players.clear() }
   end() { if (!this.match) return; clearTimeout(this.match.late); this.match = null; this.all({ type: 'r:selesai' }) }
   check() { const m = this.match; if (!m || m.at || m.wait.size) return; this.go(-2.4) }
-  go(from) { const m = this.match; clearTimeout(m.late); m.held = false; m.from = from; m.at = this.now() + LEADIN; this.all({ type: 'r:mulai', n: m.n, at: m.at, from }) }
+  go(from) { const m = this.match; clearTimeout(m.late); m.held = false; m.from = from; m.at = this.now() + this.lead(); this.all({ type: 'r:mulai', n: m.n, at: m.at, from }) }
   hear(ws, m) {
     const p = [...this.players.values()].find(p => p.ws === ws); if (!p || typeof m?.type !== 'string') return
     const on = this.match && m.n === this.match.n

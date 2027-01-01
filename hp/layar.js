@@ -16,7 +16,9 @@ const prefs = { volume: .6, loud: 1, buzz: 1, thump: null, words: true, calm: fa
 if (prefs.buzz > 1) prefs.buzz = 1 // setelan lama: 1,8 = kuat. Sekarang 1 = kuat
 let frozen = -9e9 // kapan layar terakhir membeku
 const pose = new Pose(), clock = new Clock(); let snap = false, base = null, scene = 'pintu', asked = null, ws, rtc, chan, seen = -1e9, set = 0, stage = 'cari', mix = 0, ages = [], gaps = [], total = 0
-const code = await (await fetch('kode.json')).json(), guest = !!code.tamu; body.toggleAttribute('data-tamu', guest)
+let code = await (await fetch('kode.json')).json(); const far = code.online ? await import('./jauh.js') : null; if (far) code = far.code() // versi online: tanpa server permainan
+const online = !!far, guest = !!code.tamu, touch = matchMedia('(pointer:coarse)').matches; for (const [k, v] of Object.entries({ tamu: guest, online, sentuh: touch })) body.toggleAttribute(`data-${k}`, v)
+if (touch) { $('tikus').firstElementChild.textContent = 'Play with your finger'; document.querySelector('#row h2 .aku').textContent = 'Cut the song'; $('tips').querySelector('.menu.m').innerHTML = '<b>Tap</b> to pick'; $('tips').querySelector('.song.m').innerHTML = '<b>Swipe</b> through each block' }
 const qr = ({ rows }, n = rows.length) => `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges"><path fill="#03082b" d="${rows.map((r, y) => [...r].map((c, x) => c === '1' ? `M${x} ${y}h1v1h-1z` : '').join('')).join('')}"/></svg>`
 if (!guest) $('qr').innerHTML = qr(code)
 
@@ -27,7 +29,7 @@ function onData(data) {
   if (typeof data === 'string') {
     const m = JSON.parse(data)
     if (m.type?.startsWith('r:')) return booted ? heard(m, now) : early.push(m)
-    if (m.type === 'pong') clock.add(m.t, m.hp, now); else if (m.type === 'offer') answer(m); else if (m.type === 'tombol') { if (booted && m.id !== asked) { asked = m.id; press(m.key) } } else if (m.type === 'bisa') { shaky = m.getar; asks = m.tanya } else if (m.type === 'buka' && (stage === 'cari' || stage === 'putus')) stage = 'buka'
+    if (m.type === 'pong') clock.add(m.t, m.hp, now); else if (m.type === 'offer') answer(m); else if (m.type === 'tombol') { if (booted && m.id !== asked) { asked = m.id; press(m.key) } } else if (m.type === 'bisa') { shaky = m.getar; asks = m.tanya } else if (m.type === 'buka' && !mouse && (stage === 'cari' || stage === 'putus')) stage = 'buka'
     else if (m.type === 'hp' && !m.on && !direct()) seen = -1e9
     return
   }
@@ -41,16 +43,16 @@ function onData(data) {
   if (clock.list.length) { ages.push(now + clock.offset - t); if (ages.length > 120) ages.shift() }
 }
 function connect() {
-  ws = new WebSocket(`ws://${location.host}/`); ws.binaryType = 'arraybuffer'; ws.onmessage = e => onData(e.data)
+  ws = far ? guest ? new far.Guest() : new far.Host({ phone: () => !direct() && !mouse }) : new WebSocket(`ws://${location.host}/`); ws.busy = () => room.live; ws.binaryType = 'arraybuffer'; ws.onmessage = e => onData(e.data)
   ws.onopen = () => { if (booted && guest && mouse) room.send({ type: 'r:nama', name: $('nama').value }) }
   ws.onclose = e => { if (e.code === 4000) return (stage = 'lain'); if (guest && booted) { room.list = []; if (room.live) toMenu(); hint(e.code === 4002 ? 'This room is full.' : e.code === 4001 ? 'The host closed the room.' : 'Lost the host. Trying again.', 'gagal', 0); if (e.code > 4000) return } setTimeout(connect, 1000) }
 }
 async function answer({ id, sdp }) {
-  const pc = new RTCPeerConnection()
-  pc.ondatachannel = ({ channel: c }) => { c.binaryType = 'arraybuffer'; c.onmessage = e => onData(e.data); c.onopen = () => { if (rtc !== pc) rtc?.close(); rtc = pc; chan = c }; c.onclose = () => { if (chan === c) chan = null } }
+  const pc = new RTCPeerConnection(code.ice)
+  pc.ondatachannel = ({ channel: c }) => { c.binaryType = 'arraybuffer'; c.onmessage = e => onData(e.data); c.onopen = () => { const old = rtc, was = chan; if (online && was && old !== pc) { try { was.send('{"type":"ganti"}') } catch {} setTimeout(() => old.close(), 300) } else if (old !== pc) old?.close(); rtc = pc; chan = c }; c.onclose = () => { if (chan === c) chan = null } }
   try {
     await pc.setRemoteDescription({ type: 'offer', sdp }); await pc.setLocalDescription(await pc.createAnswer())
-    await Promise.race([new Promise(r => { pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r(); if (pc.iceGatheringState === 'complete') r() }), new Promise(r => setTimeout(r, 1000))])
+    await Promise.race([new Promise(r => { pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r(); if (pc.iceGatheringState === 'complete') r() }), new Promise(r => setTimeout(r, online ? 2200 : 1000))])
     ws.send(JSON.stringify({ type: 'answer', id, sdp: pc.localDescription.sdp }))
   } catch { pc.close() }
 }
@@ -76,7 +78,7 @@ async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true } catch { /* ada browser yang menolak; pakai cara lama */ }
   const t = Object.assign(document.createElement('textarea'), { value: text }); body.append(t); t.select(); const done = document.execCommand('copy'); t.remove(); return done
 }
-$('salin').onclick = async () => { const done = await copy(code.link); hint(done ? 'Copied. Send it to your phone, for example in a WhatsApp chat with yourself, and open it there.' : code.link, '', done ? 9000 : 0) }
+$('salin').onclick = async () => { const done = await copy(code.link); hint(done ? `Copied. Send it to your phone, for example in a WhatsApp chat with yourself, and open it there.${online ? ' Same Wi-Fi as this computer.' : ''}` : code.link, '', done ? 9000 : 0) }
 // Lagu dari tuan rumah. Semua memuat dulu, lalu mulai di saat yang sama.
 async function together(m) {
   if (stage !== 'main' || !inside) return
@@ -104,7 +106,8 @@ for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake)
 // Main tanpa HP: bilahnya menunjuk ke kursor (atau jari di layar sentuh). Tidak perlu menahan tombol; menggerakkannya sudah menebas.
 let mouse = false, spot = [innerWidth / 2, innerHeight * .6]
 function useMouse(on) { mouse = on; if (on && guest) { saved.name = $('nama').value.trim().slice(0, 14); save(); room.send({ type: 'r:nama', name: saved.name }) } world.wasLive = false; world.history = []; aim = null; body.toggleAttribute('data-mouse', on) }
-for (const e of ['pointermove', 'pointerdown']) addEventListener(e, e => { spot = [e.clientX, e.clientY] })
+for (const e of ['pointermove', 'pointerdown']) addEventListener(e, e => { spot = [e.clientX, e.clientY]; if (e.type === 'pointerdown' && e.pointerType === 'touch') { world.wasLive = false; world.history = [] } }) // jari yang baru turun di tempat lain bukan ayunan
+$('henti').onclick = e => { e.stopPropagation(); pause() }
 $('tikus').onclick = () => { if (booted && stage !== 'lain') useMouse(true) }
 let game = null, songs = [], inside = false, page = 'utama', current = [], focus = 0, ready = false, cues = [], picked = 0
 const later = (ms, run) => cues.push([performance.now() + ms, run]), feel = kind => send({ type: 'hit', kind })
@@ -120,7 +123,7 @@ Object.assign(CUTS, { lagu: [.235, .5, -80, 3.1, .74], ruang: [.235, .5, -80, 3.
 const next = (list, v) => list[(list.indexOf(v) + 1) % list.length], bestOf = (s, level) => saved.record?.[`${s.file} ${level}`] ?? 0
 const BUZZ = { 0: 'Off', .6: 'Normal', 1: 'Strong' }
 const shelf = free => songs.flatMap((s, i) => !!s.bebas === free ? [{ i, name: s.name, note: `${PLACES[s.place].name}. ${s.from}, ${Math.round(s.map.bpm)} beats a minute, ${Math.floor(s.map.end / 60)}:${String(Math.floor(s.map.end % 60)).padStart(2, '0')}.${s.words.length ? ' With lyrics.' : ''}`, set: () => { picked = i }, go: 'level' }] : [])
-const home = () => songs[picked]?.bebas ? 'bebas' : 'lagu'
+const home = () => songs[picked]?.bebas && !online ? 'bebas' : 'lagu'
 const PAGES = {
   utama: () => guest ? ({ title: 'Tebas', items: [
     { name: 'Ready', note: 'The host picks the song. It starts by itself.' },
@@ -129,10 +132,10 @@ const PAGES = {
     { name: 'Play', note: songs.length ? 'Pick a song, then a level.' : 'No songs yet. Put mp3 files in the lagu folder.', go: songs.length ? 'lagu' : null },
     { name: 'With friends', note: room.crowd ? `${room.list.length} players in your room.` : 'Send a link. Everyone cuts the same song.', go: 'ruang' },
     { name: 'How to play', note: 'Six short steps with your own sword.', run: () => lessons(toMenu) },
-    { name: 'Lyrics', note: songs.some(s => s.words.length) ? 'Your words, standing on the water.' : 'None yet. Paste them once and they move with the song.', go: 'lirik' },
+    ...(online ? [] : [{ name: 'Lyrics', note: songs.some(s => s.words.length) ? 'Your words, standing on the water.' : 'None yet. Paste them once and they move with the song.', go: 'lirik' }]),
     { name: 'Settings', note: 'Vibration, sound, effects.', go: 'atur' }] }),
   ruang: () => { if (!room.open) room.send({ type: 'r:buka' }); return { title: 'Friends', items: [
-    { name: 'Copy link', value: room.copied ? 'Copied' : '', note: 'Friends on the same Wi-Fi open it in any browser and play with the mouse or a finger. Music comes out of this laptop.', flip: async () => { room.copied = await copy(room.link); if (!room.copied) hint(room.link, '', 0); current = PAGES.ruang().items; sheet.relabel(current) } },
+    { name: 'Copy link', value: room.copied ? 'Copied' : '', note: online ? 'They can be anywhere. Opens in any browser: mouse on a computer, finger on a phone.' : 'Friends on the same Wi-Fi open it in any browser and play with the mouse or a finger. Music comes out of this laptop.', flip: async () => { room.copied = await copy(room.link); if (!room.copied) hint(room.link, '', 0); current = PAGES.ruang().items; sheet.relabel(current) } },
     { name: 'Pick a song', note: 'It starts for everyone at once. Nobody drops out.', go: 'lagu' },
     { name: 'Close room', note: 'The link stops working.', run: () => { room.send({ type: 'r:tutup' }); room.end(); room.open = false; room.list = []; room.copied = false; people(); openMenu('utama', { back: true }) } },
     { name: 'Back', note: 'To the main menu. The room stays open.', go: 'utama', back: true }] } },
@@ -140,7 +143,7 @@ const PAGES = {
     ...songs.filter(s => !s.bebas).map(s => ({ s, name: s.name, value: s.words.length ? 'Added' : 'Empty', note: s.words.length ? `${s.words.length} lines. Open to change them.` : 'Paste the words or drop an .lrc file. Needs the laptop keyboard once.', open: async () => writer.show(s, await (await fetch(`/lagu/${s.file.replace('.mp3', '.lrc')}`)).text()) })),
     { name: 'Show', value: prefs.words ? 'On' : 'Off', note: 'Big words while you play. Songs without lyrics get short shouts made for this game.', flip: () => { prefs.words = !prefs.words } },
     { name: 'Back', note: 'To the main menu.', go: 'utama', back: true }] }),
-  lagu: () => ({ title: 'Songs', items: [
+  lagu: () => online ? ({ title: 'Songs', items: [...shelf(true), { name: 'Back', note: 'To the main menu.', go: 'utama', back: true }] }) : ({ title: 'Songs', items: [
     ...shelf(false), ...wanted().map(s => ({ place: s.place, name: s.name, value: 'Add file', note: `${PLACES[s.place].name} is ready. Drag your ${s.from} file onto this window and the blocks build themselves.`, flip: () => { if (navigator.userActivation?.isActive) $('berkas').click(); hint(`Add ${s.name}: on the laptop, drag your song file onto this window.`) } })),
     ...(songs.some(s => s.bebas) ? [{ name: 'Free tracks', note: 'Five songs their makers gave away for anyone to use.', go: 'bebas' }] : []),
     { name: 'Back', note: 'To the main menu.', go: 'utama', back: true }] }),
@@ -190,6 +193,7 @@ function preview(item) { const s = songs[item.i], place = s?.place ?? item.place
 const AUDIO = /\.(mp3|m4a|aac|flac|wav|ogg|opus|webm|mp4)$/i; let taking = false, hide = 0
 function hint(text, kind = '', long = 7000) { const box = $('masuk'); clearTimeout(hide); box.textContent = text; box.className = kind; box.hidden = !text; if (long) hide = setTimeout(() => hint('', '', 0), long) }
 async function bring(file) {
+  if (online) return hint('Your own songs work in the version you run yourself: github.com/Frizr/tebas', '', 9000)
   if (taking || scene === 'main' || scene === 'muat') return; taking = true; hint(`Listening to ${file.name.slice(0, 60)}. Building the blocks takes about half a minute.`, 'jalan', 0)
   try {
     const r = await fetch(`/lagu/baru?nama=${encodeURIComponent(file.name)}`, { method: 'PUT', body: file }), one = await r.json().catch(() => ({})); if (!r.ok) throw new Error(one.why ?? 'That did not work. Try another file.')
@@ -352,7 +356,7 @@ addEventListener('dragover', e => { e.preventDefault(); body.classList.toggle('s
 addEventListener('dragleave', e => { if (!e.relatedTarget) body.classList.remove('seret') })
 addEventListener('drop', async e => {
   e.preventDefault(); body.classList.remove('seret'); const f = e.dataTransfer.files[0]; if (f && AUDIO.test(f.name)) return bring(f)
-  if (!f || f.size > 60000 || !/\.(lrc|txt)$/i.test(f.name) || scene === 'main' || !songs.length) return
+  if (online || !f || f.size > 60000 || !/\.(lrc|txt)$/i.test(f.name) || scene === 'main' || !songs.length) return
   const flat = s => s.toLowerCase().replace(/[^a-z0-9]/g, ''), s = writer.open ? writer.song : songs.find(s => flat(f.name).includes(flat(s.file.replace('.mp3', '')))) ?? current[focus]?.s ?? songs[0]; ready = false; writer.show(s, await f.text())
 })
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.audio.pause() } else if (scene !== 'main' && ac) sound.under() })
@@ -370,7 +374,7 @@ function talk(now) {
   }
   const l = game?.how && scene === 'main' ? COURSE[game.lesson] : null
   const [a, b] = stage === 'sama' && asks ? ['Feel the phone shake?', 'Answer on the phone.'] : stage === 'sama' ? ['Point at this screen', 'Top edge of the phone toward the laptop. Then tap the phone.'] : stage === 'putus' ? ['Phone is gone', 'Unlock it and keep the page open. Or scan again.'] : stage === 'lain' ? ['Open in another tab', 'This game runs in one tab at a time.'] : stage !== 'main' ? []
-    : room.live && scene === 'muat' && !waiting ? ['Waiting for everyone', 'It starts by itself.'] : waiting ? ['Click the laptop once', 'The browser keeps music off until you do.'] : l ? [l.title, `${game.lesson + 1} of ${COURSE.length}. ${mouse ? l.text.replace('the phone', 'the mouse') : l.text}`] : []
+    : room.live && scene === 'muat' && !waiting ? ['Waiting for everyone', 'It starts by itself.'] : waiting ? [touch ? 'Tap once' : 'Click the laptop once', 'The browser keeps music off until you do.'] : l ? [l.title, `${game.lesson + 1} of ${COURSE.length}. ${mouse ? touch ? l.text.replace('Swing the phone', 'Swipe').replace('Raise the tip, then chop.', 'Swipe down.') : l.text.replace('the phone', 'the mouse') : l.text}`] : []
   const key = `${a}|${b}`; if (key !== told) { told = key; $('say').replaceChildren(...(a ? [a, Object.assign(document.createElement('small'), { textContent: b })] : [])); if (a && !calm()) $('say').animate([{ transform: 'translateX(-70vw) skewX(38deg)' }, { transform: 'translateX(1.5vw) skewX(-9deg)', offset: .65 }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.16,.9,.3,1)' }) }
   return live && (mouse || set > 0)
 }
@@ -434,7 +438,7 @@ function frame() {
   if (live) { const f = world.fast ?? 0; if (f > .4 && !swung) { swung = true; if (scene === 'main') sound.swish(f, world.blade.position.x) } else if (f < .15) swung = false }
 }
 const p95 = a => a.length ? a.slice().sort((x, y) => x - y)[Math.floor(a.length * .95)] : NaN
-show('pintu'); sound.quiet = guest; if (!guest) sound.greet().then(ok => { if (ok) wake() })
+show('pintu'); sound.quiet = guest && !online; if (!guest) sound.greet().then(ok => { if (ok) wake() })
 window.uji = () => ({ mouse, room: { link: room.link, id: room.id, list: room.list, rank: room.rank, trip: room.clock.trip }, heard: scene === 'main' && !game?.how && sound.source ? sound.songAt(performance.now()) : null, stage, scene, page, focus, open: ready, armed, items: current.map(c => c.name), lesson: game?.how ? game.lesson : null, waiting: world.pieces.filter(p => p.fly?.wait).map(p => [p.fly.lane, p.fly.row, p.fly.dir]), told, set, total, direct: direct(), trip: clock.trip, age: { mid: middle(ages), p95: p95(ages) }, gap: { mid: middle(gaps), p95: p95(gaps) }, cuts: world.cuts, words: world.words.on, lines: world.words.lines.length, writer: writer.mode, ready: world.ready, pace: world.pace, ratio: world.ratio, q: world.q, pieces: world.pieces.length, calls: world.renderer.info.render.calls, link: code.link, sound: ac?.state, place: world.place, life: world.life, energy: game?.score?.energy, dead: !!game?.dead, late: sound.late, lead, songs: songs.map(s => s.name),
   jumps, stalls, last: world.last, game: game?.score && { time: game.time, total: game.score.total, combo: game.score.combo, count: game.score.count, offset: game.score.offset, end: game.end, missed: game.score.notes.filter(n => n.done === 'miss').map(n => [n.t, n.lane, n.row, n.dir]), left: game.score.notes.filter(n => !n.done).length, notes: game.score.notes.filter(n => !n.done && n.t > game.time - .3).slice(0, 6) } })
 window.coba = (i, level, place) => { saved.taught = true; prefs.fail = false; if (place) songs[i].place = place; return start(i, level) }

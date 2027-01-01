@@ -97,7 +97,7 @@ textarea{display:block;width:min(100%,62ch);height:52vh;resize:none;border:0;bac
 #tolong{margin:2vh 0;max-width:62ch;font-size:1.15em}#lirik button{font-size:clamp(26px,2.8vw,48px);line-height:1;font-weight:900;font-stretch:62%;text-transform:uppercase;padding:.45em 1.3em .45em .6em;background:var(--lime);color:var(--ink);cursor:pointer;clip-path:polygon(0 0,90% 0,100% 50%,90% 100%,0 100%)}#lirik button:disabled{opacity:.4}#tutup{background:var(--ink)!important;color:#fff!important;margin-left:1vw}
 #kini{font-size:clamp(44px,6.6vw,120px);line-height:.95;font-weight:900;font-stretch:62%;text-transform:uppercase;color:var(--lime);margin:2vh 0;min-height:1em}#tadi,#nanti{font-size:clamp(24px,2.8vw,50px);line-height:1.1;font-weight:800;font-stretch:75%;min-height:1.1em;color:var(--ice)}#tadi{opacity:.55}#nanti{margin-bottom:5vh}
 
-@media (max-aspect-ratio:1/1){#items{left:22vw;height:56vh}#row{flex-direction:column;align-items:start}ol{flex-direction:column;gap:1vh}#result{width:92vw}#hero{left:50vw;opacity:.25!important}}
+@media (max-aspect-ratio:1/1){#items{left:22vw;height:56vh}#row{flex-direction:column;align-items:start}ol{flex-direction:column;gap:1vh}#result{width:92vw}#hero{left:50vw}[data-hero]:not([data-page=lagu],[data-page=bebas],[data-page=level],[data-page=ruang]) #hero{opacity:.25}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .calm *{transition:none!important;animation:none!important}
 /* Lagu sedang dimasukkan: satu lembar kertas di atas layar, dengan garis yang berjalan selama petanya dibuat. */
@@ -108,6 +108,10 @@ body.seret::after{content:"Drop the song here";position:fixed;inset:18px;z-index
 /* Mode mouse: petunjuknya sendiri, dan kursor hilang selama lagu karena pedangnya yang jadi kursor. */
 #pilih{display:flex;flex-wrap:wrap;gap:1vw}#tikus,#salin{font-size:clamp(18px,1.5vw,28px);font-weight:800;padding:.5em 1.5em .5em .8em;background:var(--lime);color:var(--ink);cursor:pointer;clip-path:polygon(0 0,94% 0,100% 50%,94% 100%,0 100%)}#tikus:hover,#salin:hover,#tikus:focus-visible,#salin:focus-visible{background:#fff}#pilih #tikus:not(:only-child){background:var(--ice)}[data-tamu] #pilih #tikus{background:var(--lime)}
 #tips .m,body[data-mouse] #tips p:not(.m){display:none}body[data-mouse] #tips .m{display:block}body[data-mouse][data-scene=main]{cursor:none}body[data-mouse] #scene{touch-action:none}
+/* Layar sentuh: main dengan jari, tanpa QR (HP tidak bisa memindai dirinya sendiri), dan tombol jeda. Versi online: tanpa peringatan sertifikat. */
+.jauh,[data-online] .dekat{display:none}[data-online] .jauh{display:inline}
+#henti{position:fixed;z-index:20;right:2.4vw;bottom:3vh;width:58px;height:58px;display:none;place-content:center;grid-auto-flow:column;gap:8px;background:var(--ink);clip-path:polygon(6% 0,100% 6%,95% 100%,0 94%)}#henti i{width:8px;height:26px;background:var(--lime)}[data-sentuh][data-mouse][data-scene=main] #henti{display:grid}
+body[data-sentuh]{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none}body[data-sentuh] :is(#qr,#salin,#row ol){display:none}body[data-sentuh] #pilih #tikus{background:var(--lime);font-size:clamp(22px,5.4vmin,40px)}body[data-sentuh] #row h2{font-size:clamp(34px,9vmin,76px)}
 /* Main bareng: ruang, undangan, papan urutan. */
 .tamu,body[data-tamu] .aku,body[data-tamu] :is(#qr,#row ol){display:none}body[data-tamu] .tamu{display:inline}body:not([data-tamu]) #join #siapa{display:none}#row p.tamu{margin:0;max-width:44ch;font-size:clamp(17px,1.35vw,25px);line-height:1.35}body[data-tamu] #row p.tamu{display:block}#ruang #siapa{padding:.3em .7em;background:var(--ink)}
 #siapa{font-size:clamp(18px,1.5vw,28px);font-weight:700}#nama{font:inherit;width:11em;margin-left:.5em;padding:.35em .6em;border:0;background:#fff;color:var(--ink)}
@@ -120,3 +124,6 @@ body.seret::after{content:"Drop the song here";position:fixed;inset:18px;z-index
 #papan i{grid-row:1/3;font-style:normal;font-size:1.7em;font-weight:900;font-stretch:62%;color:var(--ice)}#papan b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#papan u{grid-column:2/4;font-size:.72em;line-height:1;text-decoration:none;color:var(--ice);min-height:1em}
 #papan :is(b,span){color:#fff}#papan [data-me]{background:var(--lime)}#papan [data-me] :is(i,b,span,u){color:var(--ink)}.calm #papan li{transition:none}
 body[data-scene=hasil] #papan{left:auto;right:3vw;top:5vh}
+/* HP tegak: panel ruang di bawah daftar pilihan. */
+@media (max-aspect-ratio:1/1){[data-page=ruang] #items{height:38vh}#ruang{left:5vw;top:55vh;width:90vw;gap:1.2vh}#kodeteman{display:none}#papan{top:17vh;width:46vw}#masuk{max-width:94vw}}
+@media (max-height:480px){#ruang{top:16vh}#kodeteman{display:none}#papan{--h:38px;top:30vh}}
